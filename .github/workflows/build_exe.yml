@@ -1,0 +1,16 @@
+name: Build CeuxOS Setup EXE
+on: [push]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --noconsole --icon=ceuxos_win/ceuxos.ico --name CeuxOS_Setup ceuxos_win/ceuxos_setup.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CeuxOS_Setup_EXE
+          path: dist/CeuxOS_Setup.exe
