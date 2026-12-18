@@ -29,16 +29,17 @@ def prepare_assets(base_dir, log_fn=print, ram_gb=4.0):
 
     adb_bin = os.path.join(pt_dir, "adb.exe" if os.name == "nt" else "adb")
     if not os.path.isfile(adb_bin):
-        log_fn("[*] platform-tools bulunamadi, Google sunucusundan indiriliyor...")
+        log_fn("[*] Google ADB/Fastboot indiriliyor...")
         pt_zip = os.path.join(base_dir, "pt.zip")
-        dl("https://dl." + "https://google.com", pt_zip)
+        u1 = "https://google.com"
+        dl(u1, pt_zip)
         with zipfile.ZipFile(pt_zip, "r") as z: z.extractall(base_dir)
         os.remove(pt_zip)
         log_fn("[+] platform-tools kuruldu.", "ok")
 
     sys_img = os.path.join(img_dir, "system.img")
     if not os.path.isfile(sys_img):
-        gh = "https://github." + "com/"
+        gh = "https://github.com"
         if ram_gb <= 2.2:
             name, url = "CeuxOS 1.0 Lite (Android 11)", gh + "phhusson/treble_experimentations/releases/download/v313/system-roar-arm64-ab-vanilla.img.xz"
         elif ram_gb <= 4.2:
@@ -49,7 +50,7 @@ def prepare_assets(base_dir, log_fn=print, ram_gb=4.0):
         log_fn(f"[*] RAM ({ram_gb:.1f} GB) icin {name} indiriliyor...")
         xz_file = os.path.join(img_dir, "temp_sys.img.xz")
         dl(url, xz_file)
-        log_fn("[*] Arsiv aciliyor (images/system.img hazirlaniyor)...")
+        log_fn("[*] Arsiv aciliyor (images/system.img)...")
         with lzma.open(xz_file) as fi, open(sys_img, "wb") as fo: shutil.copyfileobj(fi, fo)
         os.remove(xz_file)
         log_fn("[+] images/system.img hazir!", "ok")
