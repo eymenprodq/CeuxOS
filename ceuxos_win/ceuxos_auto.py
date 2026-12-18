@@ -24,20 +24,6 @@ def setup_self(base_dir):
             os.remove(vp)
         except Exception: pass
 
-def ensure_adb(base_dir, log_fn=print):
-    pt_dir = os.path.join(DATA_DIR, "platform-tools")
-    adb_bin = os.path.join(pt_dir, "adb.exe")
-    if not os.path.isfile(adb_bin):
-        log_fn("[*] Resmi Google ADB/Fastboot indiriliyor...")
-        pt_zip = os.path.join(DATA_DIR, "pt.zip")
-        if os.path.exists(pt_zip): os.remove(pt_zip)
-        u = "https://dl." + "https://google.com"
-        dl(u, pt_zip)
-        with zipfile.ZipFile(pt_zip, "r") as z: z.extractall(DATA_DIR)
-        os.remove(pt_zip)
-        log_fn("[+] ADB/Fastboot kuruldu.", "ok")
-    return pt_dir
-
 def download_os(base_dir, log_fn=print, ram_gb=4.0):
     img_dir = os.path.join(DATA_DIR, "images")
     os.makedirs(img_dir, exist_ok=True)
@@ -45,12 +31,27 @@ def download_os(base_dir, log_fn=print, ram_gb=4.0):
     if os.path.isfile(sys_img): os.remove(sys_img)
 
     gh = "https://github." + "com/"
-    if ram_gb <= 2.2:
-        name, url = "CeuxOS 1.0 Lite (Android 11)", gh + "phhusson/treble_experimentations/releases/download/v313/system-roar-arm64-ab-vanilla.img.xz"
+    if ram_gb <= 1.2:
+        name = "CeuxOS 0.5 Nano (Android 8.1 / 9 Go)"
+        url = gh + "phhusson/treble_experimentations/releases/download/v114/system-arm64-ab-vanilla-nosu.img.xz"
+    elif ram_gb <= 2.2:
+        name = "CeuxOS 1.0 Lite (Android 10)"
+        url = gh + "phhusson/treble_experimentations/releases/download/v222/system-quack-arm64-ab-vanilla.img.xz"
+    elif ram_gb <= 3.2:
+        name = "CeuxOS 1.5 Classic (Android 11)"
+        url = gh + "phhusson/treble_experimentations/releases/download/v313/system-roar-arm64-ab-vanilla.img.xz"
     elif ram_gb <= 4.2:
-        name, url = "CeuxOS 2.0 Core (Android 13)", gh + "TrebleDroid/treble_experimentations/releases/download/v2023.11.09/system-td-arm64-ab-vanilla.img.xz"
+        name = "CeuxOS 2.0 Core (Android 12L)"
+        url = gh + "phhusson/treble_experimentations/releases/download/v416/system-squeak-arm64-ab-vanilla.img.xz"
+    elif ram_gb <= 6.2:
+        name = "CeuxOS 2.5 Plus (Android 13)"
+        url = gh + "TrebleDroid/treble_experimentations/releases/download/v2023.11.09/system-td-arm64-ab-vanilla.img.xz"
+    elif ram_gb <= 8.2:
+        name = "CeuxOS 3.0 Pro (Android 14)"
+        url = gh + "TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-arm64-ab-vanilla.img.xz"
     else:
-        name, url = "CeuxOS 3.0 Pro (Android 14)", gh + "TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-arm64-ab-vanilla.img.xz"
+        name = "CeuxOS 4.0 Ultra (Android 15+)"
+        url = gh + "TrebleDroid/treble_experimentations/releases/download/v2025.03.26/system-td-arm64-ab-vanilla.img.xz"
 
     log_fn(f"[*] {ram_gb:.1f} GB RAM -> {name} indiriliyor...")
     xz_file = os.path.join(img_dir, "temp_sys.img.xz")
