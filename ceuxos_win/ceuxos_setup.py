@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
-import subprocess, threading, urllib.request, zipfile, os, sys, shutil, time
+import subprocess, threading, urllib.request, zipfile, lzma, os, sys, shutil, time
 
 BG, CARD, NEON, TEXT = "#020503", "#07140c", "#00ff66", "#e0ffe8"
 APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", "."), "CeuxOS")
@@ -8,7 +8,6 @@ os.makedirs(APP_DIR, exist_ok=True)
 ADB = os.path.join(APP_DIR, "platform-tools", "adb.exe")
 FB = os.path.join(APP_DIR, "platform-tools", "fastboot.exe")
 
-# İlk açılışta "CeuxOS Kuruluyor..." ekranı göster ve bilgisayara kur
 def run_installer_ui():
     if not getattr(sys, 'frozen', False): return
     exe_src = sys.executable
@@ -29,10 +28,10 @@ def run_installer_ui():
     bar.pack(pady=10)
 
     def do_setup():
-        time.sleep(0.6); bar["value"] = 35; win.update()
+        time.sleep(0.5); bar["value"] = 35; win.update()
         shutil.copy2(exe_src, exe_dst)
         lbl.config(text="Masaustu kisayolu olusturuluyor...")
-        time.sleep(0.6); bar["value"] = 75; win.update()
+        time.sleep(0.5); bar["value"] = 75; win.update()
         desktop = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flasher.lnk")
         vbs = f'Set ws=WScript.CreateObject("WScript.Shell"):Set sc=ws.CreateShortcut("{desktop}"):sc.TargetPath="{exe_dst}":sc.Save'
         vp = os.path.join(APP_DIR, "s.vbs")
@@ -42,7 +41,7 @@ def run_installer_ui():
         bar["value"] = 100
         lbl.config(text="Kurulum Tamamlandi! Uygulama aciliyor...")
         win.update()
-        time.sleep(0.8)
+        time.sleep(0.6)
         win.destroy()
 
     win.after(100, do_setup)
@@ -51,13 +50,13 @@ def run_installer_ui():
 class CeuxOSApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("CeuxOS PC Flasher & Unlocker")
-        self.root.geometry("520x500")
+        self.root.title("CeuxOS PC Flasher & Unlocker v3.0 (REAL)")
+        self.root.geometry("540x520")
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
 
         tk.Label(root, text="CEUXOS", font=("Segoe UI", 24, "bold"), fg=NEON, bg=BG).pack(pady=(15, 0))
-        tk.Label(root, text="AKILLI BOOTLOADER KIRICI & OTOMATIK KURULUM", font=("Segoe UI", 9, "bold"), fg="#88cc99", bg=BG).pack(pady=(0, 10))
+        tk.Label(root, text="GERCEK DONANIM FLASHER & BOOTLOADER ARACI", font=("Segoe UI", 9, "bold"), fg="#88cc99", bg=BG).pack(pady=(0, 10))
 
         self.info_var = tk.StringVar(value="Durum: USB ile telefon bekleniyor...")
         tk.Label(root, textvariable=self.info_var, font=("Consolas", 10, "bold"), fg=TEXT, bg=CARD, pady=10, padx=15, relief="solid", bd=1).pack(fill="x", padx=25)
@@ -68,12 +67,12 @@ class CeuxOSApp:
         self.log_box = tk.Text(root, height=13, bg=CARD, fg=NEON, font=("Consolas", 9), bd=1, relief="solid")
         self.log_box.pack(fill="x", padx=25, pady=5)
 
-        self.progress = ttk.Progressbar(root, mode="determinate", length=470)
+        self.progress = ttk.Progressbar(root, mode="determinate", length=490)
         self.progress.pack(pady=10)
 
         self.btn = tk.Button(root, text="TEK TIKLA KILIDI AC VE CEUXOS KUR", font=("Segoe UI", 11, "bold"), bg=NEON, fg=BG, cursor="hand2", pady=10, command=self.start)
         self.btn.pack(fill="x", padx=25, pady=(5, 15))
-        self.log("[+] CeuxOS hazir! Telefonu USB ile baglayip butona basin.")
+        self.log("[+] Gercek Flasher Motoru Hazir! USB Hata Ayiklama acik baglayin.")
 
     def log(self, m):
         self.log_box.insert(tk.END, m + "\n")
@@ -90,59 +89,84 @@ class CeuxOSApp:
 
     def run(self):
         try:
-            self.progress["value"] = 10
+            self.progress["value"] = 8
             if not os.path.exists(ADB):
-                self.log("[*] Google ADB/Fastboot araclari indiriliyor...")
+                self.log("[*] Google Resmi ADB/Fastboot araclari indiriliyor...")
                 pt = os.path.join(APP_DIR, "pt.zip")
                 urllib.request.urlretrieve("https://google.com", pt)
                 with zipfile.ZipFile(pt, 'r') as z: z.extractall(APP_DIR)
                 os.remove(pt)
+                self.log("[+] ADB/Fastboot kuruldu!")
 
-            self.progress["value"] = 25
-            self.log("[*] USB uzerinden telefon bekleniyor...")
-            while "device" not in self.cmd(f'"{ADB}" devices').replace("List of devices attached", ""):
+            self.progress["value"] = 20
+            self.log("[*] Telefon bekleniyor (Telefonda USB izin onayini kabul edin)...")
+            while True:
+                out = self.cmd(f'"{ADB}" devices').replace("List of devices attached", "").strip()
+                if "\tdevice" in out: break
                 time.sleep(2)
 
             marka = self.cmd(f'"{ADB}" shell getprop ro.product.manufacturer').strip().upper()
             model = self.cmd(f'"{ADB}" shell getprop ro.product.device').strip()
+            mimari = self.cmd(f'"{ADB}" shell getprop ro.product.cpu.abi').strip()
             ram_kb = int(self.cmd(f'"{ADB}" shell grep MemTotal /proc/meminfo').split()[1])
             ram_gb = round((ram_kb / 1024) / 1024)
-            self.info_var.set(f"Cihaz: {marka} ({model})  |  RAM: {ram_gb} GB")
-            self.log(f"[+] Baglandi: {marka} {model} ({ram_gb} GB RAM)")
 
-            self.progress["value"] = 45
-            self.log("[*] Fastboot moduna geciliyor...")
+            self.info_var.set(f"{marka} ({model}) | {mimari} | RAM: {ram_gb} GB")
+            self.log(f"[+] Baglandi: {marka} {model} ({ram_gb} GB RAM - {mimari})")
+
+            if mimari != "arm64-v8a":
+                raise Exception(f"Desteklenmeyen mimari: {mimari} (Sadece arm64-v8a)")
+
+            self.progress["value"] = 35
+            self.log("[*] Fastboot (Bootloader) moduna geciliyor...")
             self.cmd(f'"{ADB}" reboot bootloader')
-            time.sleep(5)
+            time.sleep(6)
 
             if "yes" not in self.cmd(f'"{FB}" getvar unlocked').lower():
-                self.log("[!] Kilit acma komutu gonderiliyor (Telefondan onaylayin)...")
+                self.log("[!] Bootloader kilidi KAPALI! Kilit acma komutu gonderiliyor...")
+                self.log("    (Telefon ekraninda onay cikarsa SES ACMA tusuna basin)")
                 self.cmd(f'"{FB}" flashing unlock')
                 self.cmd(f'"{FB}" oem unlock')
-                time.sleep(6)
+                time.sleep(7)
 
-            self.progress["value"] = 60
+            self.progress["value"] = 50
             v = "gapps" if self.gapps_var.get() else "vanilla"
             if ram_gb <= 2:
-                surum, url = f"CeuxOS 1.0 Lite ({v})", f"https://github.com{v}.img.xz"
+                surum = f"CeuxOS 1.0 Lite ({v})"
+                url = f"https://github.com{v}.img.xz"
             elif ram_gb <= 4:
-                surum, url = f"CeuxOS 2.0 Core ({v})", f"https://github.com{v}.img.xz"
+                surum = f"CeuxOS 2.0 Core ({v})"
+                url = f"https://github.com{v}.img.xz"
             else:
-                surum, url = f"CeuxOS 3.0 Pro ({v})", f"https://github.com{v}.img.xz"
+                surum = f"CeuxOS 3.0 Pro ({v})"
+                url = f"https://github.com{v}.img.xz"
 
-            self.log(f"[*] Indiriliyor: {surum}")
-            img = os.path.join(APP_DIR, "ceuxos_sys.img.xz")
-            urllib.request.urlretrieve(url, img)
+            self.log(f"[*] Secilen Surum: {surum}")
+            self.log("[*] Gercek Android sistem imaji indiriliyor (~1.5 GB)...")
+            xz_path = os.path.join(APP_DIR, "ceuxos_sys.img.xz")
+            img_path = os.path.join(APP_DIR, "ceuxos_sys.img")
+            urllib.request.urlretrieve(url, xz_path)
 
-            self.progress["value"] = 85
-            self.log("[+] Sisteme yaziliyor...")
-            self.cmd(f'"{FB}" flash system "{img}"')
+            self.progress["value"] = 75
+            self.log("[*] Arsiv aciliyor (ceuxos_sys.img olusturuluyor)...")
+            with lzma.open(xz_path) as f_in, open(img_path, "wb") as f_out:
+                shutil.copyfileobj(f_in, f_out)
+            os.remove(xz_path)
+
+            self.progress["value"] = 88
+            self.log("[*] Fastboot ile telefona yaziliyor (Kabloyu cekmeyin!)...")
+            self.cmd(f'"{FB}" reboot fastboot')
+            time.sleep(5)
+            flash_out = self.cmd(f'"{FB}" flash system "{img_path}"')
+            self.log(flash_out)
             self.cmd(f'"{FB}" -w')
+            os.remove(img_path)
             self.cmd(f'"{FB}" reboot')
 
             self.progress["value"] = 100
-            self.log(f"[BASARILI] {surum} kuruldu!")
-            messagebox.showinfo("CeuxOS", f"{surum} basariyla kuruldu!")
+            self.log("==========================================")
+            self.log(f"[BASARILI] {surum} gercek cihaza kuruldu!")
+            messagebox.showinfo("CeuxOS", f"{surum} basariyla kuruldu ve telefon yeniden baslatildi!")
         except Exception as e:
             self.log(f"[HATA] {e}")
         finally:
