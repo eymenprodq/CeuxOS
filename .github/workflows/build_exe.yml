@@ -9,7 +9,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install pyinstaller pywebview
-      - run: pyinstaller --onefile --noconsole --icon=ceuxos_win/ceuxos.ico --add-data "ceuxos_win/ceuxos_flash_tool.html;." --add-data "ceuxos_win/platform-tools;platform-tools" --paths ceuxos_win --name CeuxOS_Setup ceuxos_win/main.py
+      - run: pyinstaller --onefile --noconsole --icon=ceuxos_win/ceuxos.ico --add-data "ceuxos_win/ceuxos_flash_tool.html;." --add-data "C:/Android/android-sdk/platform-tools;platform-tools" --paths ceuxos_win --name CeuxOS_Setup ceuxos_win/main.py
       - uses: actions/upload-artifact@v5
         with:
           name: CeuxOS_Setup_EXE
