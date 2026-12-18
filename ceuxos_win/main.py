@@ -24,7 +24,7 @@ import time
 import webview
 
 BASE = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
-PT = os.path.join(BASE, "platform-tools")
+PT = os.path.join(getattr(sys, "_MEIPASS", BASE), "platform-tools")
 IMG = os.path.join(BASE, "images")
 HTML = os.path.join(BASE, "ceuxos_flash_tool.html")
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
