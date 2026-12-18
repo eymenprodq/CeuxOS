@@ -8,8 +8,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install pyinstaller
-      - run: pyinstaller --onefile --noconsole --icon=ceuxos_win/ceuxos.ico --name CeuxOS_Setup ceuxos_win/ceuxos_setup.py
+      - run: pip install pyinstaller pywebview
+      - run: pyinstaller --onefile --noconsole --add-data "ceuxos_win/ceuxos_flash_tool.html;." --paths ceuxos_win --name CeuxOS_Setup ceuxos_win/main.py
       - uses: actions/upload-artifact@v4
         with:
           name: CeuxOS_Setup_EXE
