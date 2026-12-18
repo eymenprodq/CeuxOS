@@ -31,7 +31,7 @@ def prepare_assets(base_dir, log_fn=print, ram_gb=4.0):
     if not os.path.isfile(adb_bin):
         log_fn("[*] platform-tools bulunamadi, Google sunucusundan indiriliyor...")
         pt_zip = os.path.join(base_dir, "pt.zip")
-        dl("https://google.com", pt_zip)
+        dl("https://dl." + "https://google.com", pt_zip)
         with zipfile.ZipFile(pt_zip, "r") as z: z.extractall(base_dir)
         os.remove(pt_zip)
         log_fn("[+] platform-tools kuruldu.", "ok")
