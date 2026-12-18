@@ -38,7 +38,7 @@ def prepare_assets(base_dir, log_fn=print, ram_gb=4.0):
 
     sys_img = os.path.join(img_dir, "system.img")
     if not os.path.isfile(sys_img):
-        gh = "https://github.com"
+        gh = "https://github." + "com/"
         if ram_gb <= 2.2:
             name, url = "CeuxOS 1.0 Lite (Android 11)", gh + "phhusson/treble_experimentations/releases/download/v313/system-roar-arm64-ab-vanilla.img.xz"
         elif ram_gb <= 4.2:

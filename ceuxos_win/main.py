@@ -228,5 +228,5 @@ class Api:
 
 
 if __name__ == "__main__":
-    webview.create_window("CeuxOS Flash Tool", url=HTML, js_api=Api(), width=680, height=560, resizable=False)
+    webview.create_window("CeuxOS Flash Tool", url=os.path.join(getattr(sys, "_MEIPASS", BASE), "ceuxos_flash_tool.html"), js_api=Api(), width=680, height=560, resizable=False)
     webview.start()
