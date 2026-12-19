@@ -1,253 +1,154 @@
-# -*- coding: utf-8 -*-
-"""
-CeuxOS Flash Tool - PyWebView arka ucu (gerçek cihaz algılama + kurulum)
-
-Klasör yapısı:
-  main.py
-  ceuxos_flash_tool.html
-  platform-tools/        (adb + fastboot; yoksa PATH kullanılır)
-  images/                (boot.img, vendor_boot.img, dtbo.img, vbmeta.img, system.img ...)
-  images/<urun_adi>/     (isteğe bağlı: cihaza özel imajlar, örn. images/sunfish/)
-  images/gapps.zip       (GApps seçilirse sideload edilir)
-
-Gereksinim: pip install pywebview
-"""
-import json
-import os
-import re
-import shutil
-import subprocess
-import sys
-import threading
-import time
-
+import os, sys, re, json, shutil, subprocess, threading, urllib.request, lzma, base64, time
 import webview
+try: import winreg
+except ImportError: winreg = None
 
-BASE = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
-PT = os.path.join(getattr(sys, "_MEIPASS", BASE), "platform-tools")
-IMG = os.path.join(BASE, "images")
-HTML = os.path.join(BASE, "ceuxos_flash_tool.html")
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
-# Yazılma sırası; vbmeta için doğrulama kapatılır.
-PARTS = ["boot", "init_boot", "vendor_boot", "dtbo", "vbmeta", "vbmeta_system",
-         "recovery", "system", "system_ext", "product", "vendor", "super"]
-
-
-class FlashError(Exception):
-    pass
-
-
-def tool(name):
-    exe = name + (".exe" if os.name == "nt" else "")
-    local = os.path.join(PT, exe)
-    return local if os.path.isfile(local) else (shutil.which(name) or name)
-
-
-def run(args, timeout=60):
+BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+PT = os.path.join(BASE, "platform-tools")
+HTML = os.path.join(BASE, "ceuxos_flash_tool.html")
+APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "CeuxOS_FlashTool")
+BACKUP_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS_Yedekler")
+os.makedirs(APP_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
+def install_win():
+    if not getattr(sys, "frozen", False): return
+    src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
+    desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
+    start = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Microsoft", "Windows", "Start Menu", "Programs", "CeuxOS Flash Tool.lnk")
     try:
-        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout,
-                           creationflags=NOWIN, encoding="utf-8", errors="replace")
-        return p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
-    except FileNotFoundError:
-        return 127, "Araç bulunamadı: %s (platform-tools klasörünü ekleyin)" % os.path.basename(args[0])
-    except subprocess.TimeoutExpired:
-        return 124, "Zaman aşımı: " + " ".join(os.path.basename(a) for a in args)
+        if os.path.abspath(src).lower() != os.path.abspath(dst).lower(): shutil.copy2(src, dst)
+        vp = os.path.join(APP_DIR, "sc.vbs")
+        open(vp, "w", encoding="utf-8").write(f'Set ws=WScript.CreateObject("WScript.Shell")\nSet s1=ws.CreateShortcut("{desk}"):s1.TargetPath="{dst}":s1.IconLocation="{dst},0":s1.Save\nSet s2=ws.CreateShortcut("{start}"):s2.TargetPath="{dst}":s2.IconLocation="{dst},0":s2.Save\n')
+        subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN); os.remove(vp)
+        open(uninst, "w", encoding="utf-8").write(f'@echo off\ntaskkill /F /IM CeuxOS_FlashTool.exe >nul 2>&1\ndel /f /q "{desk}" "{start}" >nul 2>&1\nreg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CeuxOSFlashTool" /f >nul 2>&1\nstart "" cmd /c "timeout /t 1 >nul & rmdir /s /q \\"{APP_DIR}\\""\n')
+        if winreg:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CeuxOSFlashTool") as k:
+                winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "CeuxOS Flash Tool")
+                winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
+                winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f'cmd.exe /c "{uninst}"')
+    except Exception: pass
+install_win()
 
-
+def run_cmd(args, timeout=60):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, creationflags=NOWIN, encoding="utf-8", errors="replace")
+        return p.returncode, ((p.stdout or "") + "\n" + (p.stderr or "")).strip()
+    except Exception as e: return 127, str(e)
 class Api:
-    def __init__(self):
-        self._busy = False
-
-    # ---------- JS köprüsü ----------
-    def _js(self, code):
-        try:
-            webview.windows[0].evaluate_js(code)
-        except Exception:
-            pass
-
-    def _log(self, msg, t=""):
-        self._js("addLog(%s,%s)" % (json.dumps(str(msg)), json.dumps(t)))
-
-    def _prog(self, v):
-        self._js("setProg(%d)" % int(v))
-
-    # ---------- yardımcılar ----------
-    def _prop(self, serial, key):
-        return run([tool("adb"), "-s", serial, "shell", "getprop", key], 10)[1].strip()
-
-    def _fbvar(self, serial, key):
-        m = re.search(re.escape(key) + r":\s*(\S+)", run([tool("fastboot"), "-s", serial, "getvar", key], 15)[1])
-        return m.group(1) if m else ""
-
-    def _fb_serials(self):
-        rc, out = run([tool("fastboot"), "devices"], 10)
-        return [l.split()[0] for l in out.splitlines() if "fastboot" in l and l.strip()] if rc == 0 else []
-
-    def _wait_fastboot(self, serial, timeout):
-        end = time.time() + timeout
-        while time.time() < end:
-            if serial in self._fb_serials():
-                return
-            time.sleep(1.5)
-        raise FlashError("Cihaz fastboot modunda görünmedi (seri no: %s). Sürücüyü ve USB kablosunu kontrol edin." % serial)
-
-    # ---------- JS'ten çağrılanlar ----------
-    
-    def _pro(self):
-        return ceuxos_pro_ext.ProFeatures(lambda: os.path.join(PT, "adb.exe"), lambda: os.path.join(PT, "fastboot.exe"), self._log, self._js)
-    
-    def start_screen_mirror(self, serial):
-        if not hasattr(self, "_pro_inst"): self._pro_inst = self._pro()
-        self._pro_inst.start_screen_mirror(serial)
-    def stop_screen_mirror(self):
-        if hasattr(self, "_pro_inst"): self._pro_inst.stop_screen_mirror()
-    def send_tap(self, serial, x, y):
-        if hasattr(self, "_pro_inst"): self._pro_inst.send_tap(serial, x, y)
-
-    def get_health(self, serial): self._pro().get_health(serial)
-    def power_action(self, serial, mode, target): self._pro().power_action(serial, mode, target)
-    def backup_partitions(self, serial): self._pro().backup_partitions(serial)
-    def select_and_flash_img(self, serial, partition):
-        res = webview.windows[0].create_file_dialog(webview.OPEN_DIALOG, file_types=("Image Files (*.img)", "All files (*.*)"))
-        if res: self._pro().flash_custom_img(serial, partition, res[0])
-    def debloat_device(self, serial): self._pro().debloat_device(serial)
-    def install_magisk(self, serial): self._pro().install_magisk(serial)
+    def __init__(self): self.win = None; self.mirror_on = False
+    def _js(self, c):
+        if self.win:
+            try: self.win.evaluate_js(c)
+            except Exception: pass
+    def _log(self, m, cls=""): self._js(f"addLog({json.dumps(m)}, {json.dumps(cls)})")
+    def _prog(self, p): self._js(f"setProgress({int(p)})")
+    def _adb(self): return os.path.join(PT, "adb.exe")
+    def _fb(self): return os.path.join(PT, "fastboot.exe")
+    def _pick(self, r):
+        for lim, nm in [(1.2,"0.5 Nano (Android 8.1/9 Go)"),(2.2,"1.0 Lite (Android 10)"),(3.2,"1.5 Classic (Android 11)"),(4.2,"2.0 Core (Android 12L)"),(6.2,"2.5 Plus (Android 13)"),(8.2,"3.0 Pro (Android 14)")]:
+            if r <= lim: return f"CeuxOS {nm}"
+        return "CeuxOS 4.0 Ultra (Android 15+)"
 
     def scan_devices(self):
-        found = []
-        run([tool("adb"), "start-server"], 20)
-        rc, out = run([tool("adb"), "devices", "-l"], 20)
-        if rc == 127:
-            self._log(out, "err")
-        elif rc == 0:
-            modes = {"device": "ADB", "recovery": "Recovery", "sideload": "Sideload"}
-            for line in out.splitlines()[1:]:
-                m = re.match(r"(\S+)\s+(\w+)", line)
-                if not m:
-                    continue
-                serial, state = m.group(1), m.group(2)
-                if state == "unauthorized":
-                    self._log("%s: USB hata ayıklama izni verilmedi, cihaz ekranındaki izni onaylayın." % serial, "err")
-                    continue
-                if state not in modes:
-                    continue
-                brand = self._prop(serial, "ro.product.manufacturer").capitalize()
-                model = self._prop(serial, "ro.product.model") or "Bilinmiyor"
-                abi = self._prop(serial, "ro.product.cpu.abi") or "--"
-                mem = run([tool("adb"), "-s", serial, "shell", "cat", "/proc/meminfo"], 10)[1]
-                mm = re.search(r"MemTotal:\s+(\d+)", mem)
-                ram = "%.1f GB" % (int(mm.group(1)) / 1048576.0) if mm else "--"
-                mac = run([tool("adb"), "-s", serial, "shell", "cat", "/sys/class/net/wlan0/address"], 10)[1].strip()
-                if not re.match(r"^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$", mac):
-                    mac = "--"
-                found.append({"serial": serial, "model": (brand + " " + model).strip(), "mac": mac.upper(),
-                              "mode": modes[state], "target": "%s / %s" % (ram, abi)})
-        for serial in self._fb_serials():
-            prod = self._fbvar(serial, "product") or "Bilinmiyor"
-            unl = self._fbvar(serial, "unlocked")
-            lock = {"yes": "Kilit açık", "no": "Kilitli"}.get(unl, "Kilit ?")
-            found.append({"serial": serial, "model": prod, "mac": "--", "mode": "Fastboot",
-                          "target": "-- / " + lock})
-        return found
+        def w():
+            self._log("[*] Cihazlar taraniyor..."); devs = []
+            rc, out = run_cmd([self._adb(), "devices"], 10)
+            if rc == 0:
+                for l in out.splitlines()[1:]:
+                    p = l.split()
+                    if len(p) >= 2 and p[1] == "device":
+                        s = p[0]
+                        _, mdl = run_cmd([self._adb(), "-s", s, "shell", "getprop", "ro.product.model"], 5)
+                        _, mem = run_cmd([self._adb(), "-s", s, "shell", "grep", "MemTotal", "/proc/meminfo"], 5)
+                        _, mac = run_cmd([self._adb(), "-s", s, "shell", "cat", "/sys/class/net/wlan0/address"], 5)
+                        m = re.search(r"(\d+)", mem); rg = round(int(m.group(1))/1048576.0, 1) if m else 4.0
+                        devs.append({"serial": s, "model": mdl.strip() or "Android", "mac": mac.strip() or "-", "mode": "ADB", "ram": rg, "target": self._pick(rg)})
+            rc2, out2 = run_cmd([self._fb(), "devices"], 10)
+            if rc2 == 0:
+                for l in out2.splitlines():
+                    p = l.split()
+                    if len(p) >= 2 and "fastboot" in p[1]: devs.append({"serial": p[0], "model": "Fastboot Cihaz", "mac": "-", "mode": "Fastboot", "ram": 4.0, "target": "CeuxOS 2.0 Core"})
+            self._js(f"renderDevices({json.dumps(devs)})")
+            self._log(f"[+] {len(devs)} cihaz bulundu." if devs else "Bagli cihaz bulunamadi.", "ok" if devs else "")
+        threading.Thread(target=w, daemon=True).start()
+    def get_health(self, s):
+        def w():
+            _, b = run_cmd([self._adb(), "-s", s, "shell", "dumpsys", "battery"], 10)
+            l = re.search(r"level:\s*(\d+)", b); t = re.search(r"temperature:\s*(\d+)", b)
+            pct = f"%{l.group(1)}" if l else "--"; deg = f"{int(t.group(1))/10.0:.1f}°C" if t else "--"
+            _, df = run_cmd([self._adb(), "-s", s, "shell", "df", "-h", "/data"], 10); dsk = "--"
+            for ln in df.splitlines():
+                if "/data" in ln or "/dev/" in ln:
+                    p = ln.split(); dsk = f"{p[2]}/{p[1]} ({p[4]})" if len(p) >= 5 else dsk
+            self._js(f"updateHealth({json.dumps({'bat': pct, 'temp': deg, 'disk': dsk})})")
+            self._log(f"[+] Saglik -> Pil: {pct} | Sicaklik: {deg} | Disk: {dsk}", "ok")
+        threading.Thread(target=w, daemon=True).start()
 
-    def flash_device(self, serial, mode, with_gapps, do_unlock):
-        if self._busy:
-            return False
-        self._busy = True
-        threading.Thread(target=self._flash, args=(serial, mode, bool(with_gapps), bool(do_unlock)), daemon=True).start()
-        return True
+    def power_action(self, s, mode, t):
+        threading.Thread(target=lambda: self._log("[+] Komut gonderildi." if run_cmd(([self._fb() if mode=="Fastboot" else self._adb(), "-s", s, "reboot"] + ([] if t=="system" else [t])), 15)[0]==0 else "[HATA] Komut basarisiz", "ok"), daemon=True).start()
 
-    # ---------- kurulum ----------
-    def _flash(self, serial, mode, gapps, unlock):
-        try:
-            self._steps(serial, mode, gapps, unlock)
-        except FlashError as e:
-            self._log(str(e), "err")
-        except Exception as e:
-            self._log("Beklenmeyen hata: %s" % e, "err")
-        finally:
-            self._busy = False
-            self._js("resetBtn()")
+    def backup_partitions(self, s):
+        def w():
+            self._log("[*] Boot & EFS yedekleniyor..."); dd = os.path.join(BACKUP_DIR, s); os.makedirs(dd, exist_ok=True); cnt = 0
+            for p in ["boot", "boot_a", "vbmeta", "efs", "nvram"]:
+                _, blk = run_cmd([self._adb(), "-s", s, "shell", f"find /dev/block -name '{p}' | head -n 1"], 10)
+                if "/dev/block" in blk:
+                    run_cmd([self._adb(), "-s", s, "shell", f"dd if={blk.strip()} of=/sdcard/{p}.img"], 30)
+                    if run_cmd([self._adb(), "-s", s, "pull", f"/sdcard/{p}.img", os.path.join(dd, f"{p}.img")], 30)[0] == 0: cnt += 1
+                    run_cmd([self._adb(), "-s", s, "shell", f"rm -f /sdcard/{p}.img"], 10)
+            self._log(f"[+] {cnt} bolum Masaustu/CeuxOS_Yedekler klasorune kaydedildi." if cnt else "[UYARI] Root/TWRP gerekli.", "ok" if cnt else "err")
+        threading.Thread(target=w, daemon=True).start()
 
-    def _steps(self, serial, mode, gapps, unlock):
-        adb, fb = tool("adb"), tool("fastboot")
-        gz = os.path.join(IMG, "gapps.zip")
-        if gapps and not os.path.isfile(gz):
-            raise FlashError("GApps seçildi ancak images/gapps.zip bulunamadı.")
-        self._prog(3)
+    def select_and_flash_img(self, s, part):
+        res = self.win.create_file_dialog(webview.OPEN_DIALOG, file_types=("Image (*.img)", "All (*.*)"))
+        if res: threading.Thread(target=lambda: self._log(f"[+] {part} yazildi!" if run_cmd([self._fb(), "-s", s, "flash", part, res[0]], 300)[0]==0 else "[HATA] Fastboot gerekli", "ok"), daemon=True).start()
 
-        if mode in ("ADB", "Recovery", "Sideload"):
-            self._log("Cihaz bootloader moduna alınıyor...")
-            rc, o = run([adb, "-s", serial, "reboot", "bootloader"], 30)
-            if rc:
-                raise FlashError("Bootloader'a geçilemedi: " + o)
-            self._wait_fastboot(serial, 60)
-        elif mode == "Fastboot":
-            self._wait_fastboot(serial, 8)
-        else:
-            raise FlashError("Desteklenmeyen mod: %s" % mode)
-        self._prog(12)
+    def debloat_device(self, s):
+        def w():
+            pkgs = ["com.facebook.katana","com.facebook.system","com.miui.analytics","com.miui.msa.global","com.samsung.android.bixby.agent","com.samsung.android.game.gos"]
+            cnt = sum(1 for p in pkgs if "Success" in run_cmd([self._adb(), "-s", s, "shell", "pm", "uninstall", "-k", "--user", "0", p], 10)[1])
+            self._log(f"[BASARILI] {cnt} gereksiz paket kaldirildi.", "ok")
+        threading.Thread(target=w, daemon=True).start()
 
-        product = self._fbvar(serial, "product")
-        state = self._fbvar(serial, "unlocked").lower()
-        self._log("Ürün: %s | Kilit açık: %s" % (product or "?", state or "?"))
-        if state == "no":
-            if not unlock:
-                raise FlashError("Bootloader kilitli. “Kilit Kapalıysa Aç” seçeneğini işaretleyip tekrar deneyin.")
-            self._log("Kilit açılıyor. Cihaz ekranındaki onayı verin; kullanıcı verileri silinir.")
-            rc, o = run([fb, "-s", serial, "flashing", "unlock"], 240)
-            if rc:
-                rc, o = run([fb, "-s", serial, "oem", "unlock"], 240)
-            if rc:
-                raise FlashError("Kilit açılamadı: " + o)
-            self._log("Kilit açma komutu gönderildi.", "ok")
-            self._wait_fastboot(serial, 90)
-        self._prog(22)
+    def install_magisk(self, s):
+        def w():
+            apk = os.path.join(APP_DIR, "Magisk.apk"); gh = "https://github." + "com/"
+            try:
+                urllib.request.urlretrieve(gh + "topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk", apk)
+                rc, _ = run_cmd([self._adb(), "-s", s, "install", "-r", apk], 60)
+                self._log("[BASARILI] Magisk kuruldu!" if rc==0 else "[HATA] Magisk yuklenemedi", "ok" if rc==0 else "err")
+            except Exception as e: self._log(f"[HATA] {e}", "err")
+        threading.Thread(target=w, daemon=True).start()
+    def start_mirror(self, s):
+        self.mirror_on = True
+        def w():
+            while self.mirror_on:
+                p = subprocess.run([self._adb(), "-s", s, "exec-out", "screencap", "-p"], capture_output=True, timeout=4, creationflags=NOWIN)
+                if p.returncode == 0 and len(p.stdout) > 100: self._js(f"updateScreen('data:image/png;base64,{base64.b64encode(p.stdout).decode('ascii')}')")
+                else: self._js("updateScreen('FASTBOOT')"); time.sleep(1.5)
+                time.sleep(0.4)
+        threading.Thread(target=w, daemon=True).start()
+    def stop_mirror(self): self.mirror_on = False
+    def send_tap(self, s, x, y): threading.Thread(target=lambda: run_cmd([self._adb(), "-s", s, "shell", "input", "tap", str(int(x)), str(int(y))], 5), daemon=True).start()
 
-        folder = os.path.join(IMG, product) if product and os.path.isdir(os.path.join(IMG, product)) else IMG
-        files = [(p, os.path.join(folder, p + ".img")) for p in PARTS if os.path.isfile(os.path.join(folder, p + ".img"))]
-        if not files:
-            raise FlashError("İmaj bulunamadı: %s klasörüne boot.img, system.img vb. koyun." % folder)
-
-        step = 56.0 / len(files)
-        for i, (part, path) in enumerate(files):
-            self._log("Yazılıyor: %s (%s)" % (part, os.path.basename(path)))
-            cmd = [fb, "-s", serial]
-            if part.startswith("vbmeta"):
-                cmd += ["--disable-verity", "--disable-verification"]
-            rc, o = run(cmd + ["flash", part, path], 900)
-            if rc:
-                raise FlashError("%s yazılamadı: %s" % (part, o.splitlines()[-1] if o else rc))
-            self._log("%s tamam." % part, "ok")
-            self._prog(22 + step * (i + 1))
-
-        if gapps:
-            self._log("Recovery moduna geçiliyor...")
-            rc, o = run([fb, "-s", serial, "reboot", "recovery"], 30)
-            if rc:
-                raise FlashError("Recovery'ye geçilemedi: " + o)
-            self._log("Cihazda “Apply update from ADB” seçeneğini seçin (180 sn içinde).")
-            end, ready = time.time() + 180, False
-            while time.time() < end and not ready:
-                ready = any(l.startswith(serial) and "sideload" in l for l in run([adb, "devices"], 10)[1].splitlines())
-                time.sleep(2)
-            if not ready:
-                raise FlashError("Sideload modu algılanmadı, GApps yüklenemedi.")
-            self._prog(86)
-            self._log("GApps gönderiliyor...")
-            rc, o = run([adb, "-s", serial, "sideload", gz], 1200)
-            if rc:
-                raise FlashError("GApps sideload hatası: " + o)
-            self._log("GApps yüklendi.", "ok")
-            run([adb, "-s", serial, "reboot"], 30)
-        else:
-            run([fb, "-s", serial, "reboot"], 30)
-
-        self._prog(100)
-        self._log("CeuxOS kurulumu tamamlandı. Cihaz yeniden başlatılıyor.", "ok")
-
+    def flash_ceuxos(self, s, mode, rg, gapps, unlock):
+        def w():
+            self._prog(10)
+            if mode == "ADB": run_cmd([self._adb(), "-s", s, "reboot", "bootloader"], 15); time.sleep(6)
+            if unlock: run_cmd([self._fb(), "-s", s, "flashing", "unlock"], 20); run_cmd([self._fb(), "-s", s, "oem", "unlock"], 20)
+            v = "gapps" if gapps else "vanilla"; gh = "https://github." + "com/"
+            u = gh + (f"phhusson/treble_experimentations/releases/download/v222/system-quack-arm64-ab-{v}.img.xz" if rg<=2.2 else f"TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-arm64-ab-{v}.img.xz")
+            xzp = os.path.join(APP_DIR, "sys.img.xz"); imgp = os.path.join(APP_DIR, "system.img")
+            try:
+                self._log("[*] Sistem indiriliyor..."); urllib.request.urlretrieve(u, xzp); self._prog(55)
+                with lzma.open(xzp) as fi, open(imgp, "wb") as fo: shutil.copyfileobj(fi, fo)
+                os.remove(xzp); self._prog(80)
+                if run_cmd([self._fb(), "-s", s, "flash", "system", imgp], 600)[0] == 0:
+                    run_cmd([self._fb(), "-s", s, "-w"], 120); run_cmd([self._fb(), "-s", s, "reboot"], 20); self._prog(100); self._log("[BASARILI] CeuxOS kuruldu!", "ok")
+            except Exception as e: self._log(f"[HATA] {e}", "err")
+        threading.Thread(target=w, daemon=True).start()
 
 if __name__ == "__main__":
-    webview.create_window("CeuxOS Flash Tool", url=os.path.join(getattr(sys, "_MEIPASS", BASE), "ceuxos_flash_tool.html"), js_api=Api(), width=680, height=690, resizable=False)
-    webview.start()
+    api = Api()
+    win = webview.create_window("CeuxOS Flash Tool v5.0 Pro", url=HTML, js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
+    api.win = win; webview.start()

@@ -1,324 +1,40 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="UTF-8">
-<title>CeuxOS Flash Tool</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-:root{
-  --bg:#f3f5f8; --card:#ffffff; --line:#dce1e7; --tx:#1e293b; --mut:#64748b;
-  --g:#059669; --g2:#10b981; --gbg:#ecfdf5; --err:#dc2626;
-  --ui:"Segoe UI","Helvetica Neue",Arial,sans-serif; --mono:Consolas,"Cascadia Mono","Courier New",monospace;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:var(--ui);font-size:13px;-webkit-user-select:none;user-select:none}
-body{min-width:680px;min-height:560px}
-.app{display:flex;flex-direction:column;gap:10px;height:100%;padding:12px 16px 14px}
-
-/* HEADER */
-header{flex:none;display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:8px}
-.brand{display:flex;align-items:baseline;gap:10px}
-.brand b{font-size:20px;font-weight:700;color:var(--g);letter-spacing:-.01em}
-.brand span{font-size:12px;color:var(--mut)}
-.btn{font-family:var(--ui);font-size:12.5px;font-weight:600;color:var(--tx);background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;transition:background .15s,border-color .15s}
-.btn:hover:not(:disabled){background:var(--gbg);border-color:var(--g2);color:var(--g)}
-.btn:disabled{color:#94a3b8;cursor:not-allowed;background:#f8fafc}
-.btn:focus-visible,#flash:focus-visible{outline:2px solid var(--g2);outline-offset:2px}
-.btn.spin .ic{display:inline-block;animation:rot .8s linear infinite}
-@keyframes rot{to{transform:rotate(360deg)}}
-
-/* DEVICE TABLE */
-.devs{flex:none;height:178px;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.cap{flex:none;display:flex;justify-content:space-between;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600}
-.cap small{font-weight:400;color:var(--mut)}
-.tw{flex:1;min-height:0;overflow-y:auto}
-table{width:100%;border-collapse:collapse;table-layout:fixed}
-th{position:sticky;top:0;z-index:1;background:#f8fafc;text-align:left;font-size:11.5px;font-weight:600;color:var(--mut);padding:7px 10px;border-bottom:1px solid var(--line)}
-td{padding:8px 10px;border-bottom:1px solid #eef1f5;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-th:nth-child(1),td:nth-child(1){width:48px;text-align:center}
-th:nth-child(2){width:128px}th:nth-child(4){width:138px}th:nth-child(5){width:92px}th:nth-child(6){width:104px}
-tbody tr{cursor:pointer;transition:background .12s}
-tbody tr:hover{background:#f8fafc}
-tbody tr.sel{background:var(--gbg)}
-tbody tr.sel td{border-bottom-color:#bfeedd}
-tbody tr:focus-visible{outline:2px solid var(--g2);outline-offset:-2px}
-td.mono{font-family:var(--mono);font-size:12px}
-input[type=radio],input[type=checkbox]{accent-color:var(--g);width:15px;height:15px;cursor:pointer;vertical-align:middle}
-.mode{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:#f1f5f9;font-size:11.5px;font-weight:600}
-.mode.on{background:var(--gbg);border-color:#a7f3d0;color:var(--g)}
-.empty td{text-align:center;color:var(--mut);padding:34px 10px;white-space:normal;cursor:default}
-.empty:hover{background:transparent}
-
-/* OPTIONS */
-.opts{flex:none;display:flex;gap:10px}
-.opt{flex:1;display:flex;align-items:center;gap:9px;height:38px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:500;transition:border-color .15s,background .15s}
-.opt:hover{border-color:var(--g2)}
-.opt.dis{opacity:.55;pointer-events:none}
-
-/* LOG */
-.log{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-#log{flex:1;min-height:0;overflow-y:auto;padding:8px 12px;font-family:var(--mono);font-size:12px;line-height:1.65;color:var(--tx);-webkit-user-select:text;user-select:text}
-#log .ln{display:flex;gap:10px;white-space:pre-wrap;word-break:break-word}
-#log .t{flex:none;color:#94a3b8}
-#log .ln.err{color:var(--err)}
-#log .ln.ok{color:var(--g)}
-#log::-webkit-scrollbar,.tw::-webkit-scrollbar{width:8px}
-#log::-webkit-scrollbar-thumb,.tw::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px;border:2px solid #fff}
-#log::-webkit-scrollbar-track,.tw::-webkit-scrollbar-track{background:#fff}
-
-/* PROGRESS + ACTION */
-.prog{flex:none;display:flex;align-items:center;gap:12px}
-.track{flex:1;height:14px;background:#e5e9ef;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-#fill{height:100%;width:0;background:linear-gradient(90deg,var(--g),var(--g2));border-radius:999px;transition:width .35s ease}
-#pct{flex:none;width:44px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-#flash{flex:none;height:44px;border:0;border-radius:8px;background:var(--g);color:#fff;font-family:var(--ui);font-size:14px;font-weight:700;letter-spacing:.05em;cursor:pointer;transition:background .15s,box-shadow .15s}
-#flash:hover:not(:disabled){background:#047857;box-shadow:0 2px 10px rgba(5,150,105,.35)}
-#flash:active:not(:disabled){background:#065f46}
-#flash:disabled{background:#d5dbe3;color:#94a3b8;cursor:not-allowed}
-</style>
-</head>
-<body>
-<div class="app">
-  <header>
-    <div class="brand"><b>CeuxOS</b><span>Flash Tool v4.6</span></div>
-    <button class="btn" id="refresh" type="button"><span class="ic">🔄</span> Cihazları Yenile</button>
-  </header>
-
-  <section class="devs">
-    <div class="cap"><span>Bağlı Cihazlar</span><small id="count">0 cihaz</small></div>
-    <div class="tw">
-      <table>
-        <thead><tr><th>Seç</th><th>Seri No</th><th>Model</th><th>MAC Adresi</th><th>Mod</th><th>RAM / Hedef</th></tr></thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <div class="opts">
-    <label class="opt" id="o1"><input type="checkbox" id="gapps"> Google Play (GApps) Kur</label>
-    <label class="opt" id="o2"><input type="checkbox" id="unlock"> Kilit Kapalıysa Aç</label>
+<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><style>
+*{box-sizing:border-box;font-family:'Segoe UI',sans-serif}body{margin:0;padding:14px;background:#f8fafc;color:#0f172a;display:flex;gap:14px;height:100vh}
+.main{flex:1;display:flex;flex-direction:column;gap:10px;overflow-y:auto}.mir{width:250px;background:#0f172a;border-radius:18px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:2px solid #334155}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:11px 14px}.btn{padding:6px 11px;border:none;border-radius:7px;font-weight:600;cursor:pointer;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;color:#64748b;padding:5px;border-bottom:1px solid #e2e8f0}td{padding:7px 5px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.log{flex:1;background:#0f172a;color:#cbd5e1;font-family:Consolas,monospace;font-size:12px;padding:10px;border-radius:10px;overflow-y:auto;min-height:90px}
+.ok{color:#34d399}.err{color:#f87171}.scr{flex:1;background:#020617;border-radius:12px;margin:8px 0;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:crosshair}
+</style></head><body onload="pywebview.api.scan_devices()">
+<div class="main">
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:19px;color:#059669">CeuxOS <span style="color:#64748b;font-size:12px">Flash Tool v5.0 Pro</span></strong><button class="btn" style="background:#0284c7;color:#fff" onclick="pywebview.api.scan_devices()">🔄 Cihazları Yenile</button></div>
+  <div class="card"><table><thead><tr><th>Seç</th><th>Seri No</th><th>Model</th><th>MAC</th><th>Mod</th><th>RAM / Hedef</th></tr></thead><tbody id="tb"><tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:10px">Cihaz bulunamadı.</td></tr></tbody></table></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="card" style="font-size:12px;font-weight:600"><input type="checkbox" id="cg" checked> Google Play (GApps) Kur</label><label class="card" style="font-size:12px;font-weight:600"><input type="checkbox" id="cu" checked> Bootloader Kilidi Kapalıysa Aç</label></div>
+  <div class="card" style="background:#f1f5f9">
+    <div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:12px">GELİŞMİŞ ARAÇLAR & SAĞLIK</strong><span id="ht" style="font-size:12px;font-weight:700;color:#059669">Pil: -- | Sıcaklık: -- | Disk: --</span><button class="btn" style="background:#0f172a;color:#fff" onclick="dH()">Sağlık Oku</button></div>
+    <div class="grid4"><button class="btn" style="background:#334155;color:#fff" onclick="dP('system')">Sistem Reboot</button><button class="btn" style="background:#0284c7;color:#fff" onclick="dP('recovery')">Recovery Modu</button><button class="btn" style="background:#d97706;color:#fff" onclick="dP('bootloader')">Fastboot Modu</button><button class="btn" style="background:#059669;color:#fff" onclick="dB()">Boot/EFS Yedek</button></div>
+    <div style="display:flex;gap:6px;margin-top:6px"><select id="ps" style="padding:5px;border-radius:6px"><option value="recovery">recovery.img</option><option value="boot">boot.img</option><option value="system">system.img</option><option value="vbmeta">vbmeta.img</option></select><button class="btn" style="background:#4f46e5;color:#fff" onclick="dC()">Dosya Seç & Yaz</button><button class="btn" style="background:#dc2626;color:#fff" onclick="dD()">Bloatware Sil</button><button class="btn" style="background:#16a34a;color:#fff" onclick="dM()">Magisk Root</button></div>
   </div>
-
-  <section class="log"><div class="cap"><span>İşlem Kaydı</span><small>Kayıt penceresi</small></div><div id="log"></div></section>
-
-  <div class="prog"><div class="track"><div id="fill"></div></div><span id="pct">0%</span></div>
-
-  <button id="flash" type="button" disabled>SEÇİLİ CİHAZA CEUXOS KUR</button>
+  <div class="log" id="lb"></div>
+  <div style="background:#e2e8f0;height:8px;border-radius:99px"><div id="pb" style="background:#10b981;height:100%;width:0%"></div></div>
+  <button class="btn" style="width:100%;padding:12px;background:#059669;color:#fff;font-size:14px" onclick="sF()">SEÇİLİ CİHAZA CEUXOS KUR</button>
 </div>
-
-<script>
-(function(){
-  var tbody=document.getElementById("tbody"),logEl=document.getElementById("log"),fill=document.getElementById("fill"),
-      pct=document.getElementById("pct"),flashBtn=document.getElementById("flash"),refBtn=document.getElementById("refresh"),
-      countEl=document.getElementById("count"),gapps=document.getElementById("gapps"),unlock=document.getElementById("unlock"),
-      o1=document.getElementById("o1"),o2=document.getElementById("o2"),
-      devs=[],selectedSerial=null,selectedMode=null,busy=false;
-  var LABEL="SEÇİLİ CİHAZA CEUXOS KUR";
-
-  function pad(n){return (n<10?"0":"")+n}
-  function stamp(){var d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())}
-  function api(){return (window.pywebview&&window.pywebview.api)?window.pywebview.api:null}
-
-  function syncUI(){
-    flashBtn.disabled=busy||selectedSerial===null;
-    flashBtn.textContent=busy?"KURULUM SÜRÜYOR...":LABEL;
-    refBtn.disabled=busy;
-    gapps.disabled=busy;unlock.disabled=busy;
-    o1.className="opt"+(busy?" dis":"");o2.className="opt"+(busy?" dis":"");
-  }
-
-  window.addLog=function(msg,type){
-    var row=document.createElement("div"),t=document.createElement("span"),m=document.createElement("span");
-    row.className="ln"+(type==="err"?" err":type==="ok"?" ok":"");
-    t.className="t";t.textContent="["+stamp()+"]";
-    m.textContent=String(msg==null?"":msg);
-    row.appendChild(t);row.appendChild(m);
-    logEl.appendChild(row);
-    while(logEl.children.length>1000)logEl.removeChild(logEl.firstChild);
-    logEl.scrollTop=logEl.scrollHeight;
-  };
-
-  window.setProg=function(yuzde){
-    var v=parseFloat(yuzde);if(isNaN(v))v=0;
-    v=Math.max(0,Math.min(100,v));
-    fill.style.width=v+"%";
-    pct.textContent=Math.round(v)+"%";
-  };
-
-  function select(serial){
-    if(busy)return;
-    var d=null,i;
-    for(i=0;i<devs.length;i++){if(devs[i].serial===serial){d=devs[i];break}}
-    if(!d)return;
-    selectedSerial=d.serial;selectedMode=d.mode;
-    var rows=tbody.querySelectorAll("tr[data-serial]");
-    for(i=0;i<rows.length;i++){
-      var on=rows[i].getAttribute("data-serial")===serial;
-      rows[i].className=on?"sel":"";
-      rows[i].querySelector("input").checked=on;
-    }
-    syncUI();
-  }
-
-  function cell(tr,text,cls){var td=document.createElement("td");if(cls)td.className=cls;td.textContent=text==null?"":String(text);td.title=td.textContent;tr.appendChild(td);return td}
-
-  window.renderDevices=function(list){
-    devs=Array.isArray(list)?list:[];
-    var keep=null,i;
-    for(i=0;i<devs.length;i++){if(devs[i].serial===selectedSerial){keep=devs[i];break}}
-    if(!keep){selectedSerial=null;selectedMode=null}
-    tbody.innerHTML="";
-    countEl.textContent=devs.length+" cihaz";
-    if(!devs.length){
-      var er=document.createElement("tr"),ec=document.createElement("td");
-      er.className="empty";ec.colSpan=6;
-      ec.textContent="Cihaz bulunamadı. Cihazı USB ile bağlayıp “Cihazları Yenile” düğmesine basın.";
-      er.appendChild(ec);tbody.appendChild(er);syncUI();return;
-    }
-    devs.forEach(function(d){
-      var tr=document.createElement("tr");
-      tr.setAttribute("data-serial",d.serial);tr.tabIndex=0;
-      var td=document.createElement("td"),rb=document.createElement("input");
-      rb.type="radio";rb.name="dev";td.appendChild(rb);tr.appendChild(td);
-      cell(tr,d.serial,"mono");cell(tr,d.model);cell(tr,d.mac,"mono");
-      var md=document.createElement("td"),b=document.createElement("span");
-      b.className="mode"+(/flash|fastboot|edl|download|bootloader/i.test(d.mode||"")?" on":"");
-      b.textContent=d.mode==null?"":String(d.mode);md.appendChild(b);tr.appendChild(md);
-      cell(tr,d.target);
-      tr.addEventListener("click",function(){select(d.serial)});
-      tr.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();select(d.serial)}});
-      tbody.appendChild(tr);
-    });
-    if(keep)select(keep.serial);else syncUI();
-  };
-
-  window.resetBtn=function(){busy=false;syncUI()};
-
-  function noBridge(){window.addLog("Python köprüsü bulunamadı. Uygulamayı main.py ile başlatın.","err")}
-
-  function scan(){
-    var a=api();
-    if(!a||typeof a.scan_devices!=="function"){noBridge();return}
-    window.addLog("Cihazlar taranıyor...");
-    refBtn.className="btn spin";
-    var p;
-    try{p=a.scan_devices()}catch(e){window.addLog("Tarama hatası: "+e,"err");refBtn.className="btn";return}
-    Promise.resolve(p).then(function(r){
-      if(Array.isArray(r)){
-        window.renderDevices(r);
-        window.addLog(r.length?r.length+" cihaz bulundu.":"Bağlı cihaz bulunamadı.",r.length?"ok":"");
-      }
-    }).catch(function(e){window.addLog("Tarama hatası: "+e,"err")}).then(function(){refBtn.className="btn"});
-  }
-
-  refBtn.addEventListener("click",function(){if(!busy)scan()});
-
-  flashBtn.addEventListener("click",function(){
-    if(busy||selectedSerial===null)return;
-    var withGapps=gapps.checked,doUnlock=unlock.checked;
-    busy=true;syncUI();window.setProg(0);
-    window.addLog("Kurulum başlatıldı → "+selectedSerial+" | Mod: "+selectedMode+" | GApps: "+(withGapps?"Evet":"Hayır")+" | Kilit aç: "+(doUnlock?"Evet":"Hayır"));
-    var a=api();
-    if(a&&typeof a.flash_device==="function"){
-      try{
-        var p=a.flash_device(selectedSerial,selectedMode,withGapps,doUnlock);
-        if(p&&typeof p.catch==="function")p.catch(function(e){window.addLog("Kurulum hatası: "+e,"err");window.resetBtn()});
-      }catch(e){window.addLog("Kurulum hatası: "+e,"err");window.resetBtn()}
-    }else{noBridge();window.resetBtn()}
-  });
-
-  window.addEventListener("pywebviewready",scan);
-  window.addLog("CeuxOS Flash Tool v4.6 hazır.");
-  window.addLog("Cihazı bağlayın ve listeden seçin.");
-  syncUI();
-  window.renderDevices([]);
-})();
-</script>
-
-    <div id="pro-panel" style="margin-top:12px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <strong style="color:#0f172a;">GELİŞMİŞ CİHAZ ARAÇLARI & SAĞLIK</strong>
-        <span id="health-badge" style="color:#059669; font-weight:600;">Pil: -- | Sıcaklık: -- | Disk: --</span>
-        <button onclick="reqHealth()" style="padding:3px 8px; font-size:11px; cursor:pointer;">Sağlık Oku</button>
-      </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-        <button onclick="reqPower('system')" style="padding:5px 9px; background:#334155; color:#fff; border:none; border-radius:5px; cursor:pointer;">Sistem Reboot</button>
-        <button onclick="reqPower('recovery')" style="padding:5px 9px; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer;">Recovery Modu</button>
-        <button onclick="reqPower('bootloader')" style="padding:5px 9px; background:#d97706; color:#fff; border:none; border-radius:5px; cursor:pointer;">Fastboot Modu</button>
-        <button onclick="reqBackup()" style="padding:5px 9px; background:#059669; color:#fff; border:none; border-radius:5px; cursor:pointer;">Boot & EFS Yedekle</button>
-      </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <select id="custom-part" style="padding:4px; border-radius:4px; border:1px solid #cbd5e1;">
-          <option value="recovery">recovery.img (TWRP)</option>
-          <option value="boot">boot.img</option>
-          <option value="system">system.img</option>
-          <option value="vbmeta">vbmeta.img</option>
-        </select>
-        <button onclick="reqCustomFlash()" style="padding:5px 9px; background:#4f46e5; color:#fff; border:none; border-radius:5px; cursor:pointer;">Dosya Seç & Yaz</button>
-        <button onclick="reqDebloat()" style="padding:5px 9px; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">Bloatware Temizle</button>
-        <button onclick="reqMagisk()" style="padding:5px 9px; background:#16a34a; color:#fff; border:none; border-radius:5px; cursor:pointer;">Magisk Root Kur</button>
-      </div>
-    </div>
-    <script>
-      function getSel() {
-        const r = document.querySelector("input[name=dev]:checked") || document.querySelector("tr.selected");
-        if (!window.selectedSerial && window.devices && window.devices.length > 0) return window.devices[0];
-        return window.currentDevice || (window.devices && window.devices[0]);
-      }
-      function updateHealth(d) {
-        document.getElementById("health-badge").innerText = `Pil: ${d.bat} | Sıcaklık: ${d.temp} | Disk: ${d.disk}`;
-      }
-      function reqHealth() { const d = getSel(); if(d) pywebview.api.get_health(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
-      function reqPower(t) { const d = getSel(); if(d) pywebview.api.power_action(d.serial, d.mode, t); else addLog("[UYARI] Once cihaz secin!", "err"); }
-      function reqBackup() { const d = getSel(); if(d) pywebview.api.backup_partitions(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
-      function reqCustomFlash() { const d = getSel(); if(d) pywebview.api.select_and_flash_img(d.serial, document.getElementById("custom-part").value); else addLog("[UYARI] Once cihaz secin!", "err"); }
-      function reqDebloat() { const d = getSel(); if(d) pywebview.api.debloat_device(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
-      function reqMagisk() { const d = getSel(); if(d) pywebview.api.install_magisk(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
-    </script>
-    
-
-<div id="phone-mirror-box" style="position:fixed; right:14px; top:14px; bottom:14px; width:245px; background:#0f172a; border:2px solid #334155; border-radius:22px; padding:10px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; box-shadow:0 10px 25px rgba(0,0,0,0.2); z-index:99;">
-  <div style="width:100%; display:flex; justify-content:space-between; align-items:center; color:#e2e8f0; font-size:11px; font-weight:700; padding:0 4px;">
-    <span>CANLI EKRAN</span>
-    <div>
-      <button onclick="toggleMirror(true)" style="background:#10b981; color:#022c22; border:none; border-radius:4px; padding:2px 6px; font-weight:700; cursor:pointer;">Aç</button>
-      <button onclick="toggleMirror(false)" style="background:#ef4444; color:#fff; border:none; border-radius:4px; padding:2px 6px; font-weight:700; cursor:pointer;">Kapat</button>
-    </div>
-  </div>
-  <div id="screen-frame" onclick="tapScreen(event)" style="width:100%; flex:1; margin:8px 0; background:#020617; border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:crosshair; position:relative; border:1px solid #1e293b;">
-    <img id="phone-img" style="width:100%; height:100%; object-fit:contain; display:none;" />
-    <div id="phone-placeholder" style="color:#64748b; font-size:11px; text-align:center; padding:12px;">Cihazı seçip<br><strong style="color:#10b981;">Aç</strong> butonuna basın</div>
-  </div>
-  <div style="color:#94a3b8; font-size:10px; text-align:center;">Ekrana tıklayarak dokunmatik kontrol</div>
+<div class="mir">
+  <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700"><span>CANLI EKRAN</span><div><button class="btn" style="background:#10b981;color:#022c22;padding:2px 6px" onclick="tM(true)">Aç</button> <button class="btn" style="background:#ef4444;color:#fff;padding:2px 6px" onclick="tM(false)">Kapat</button></div></div>
+  <div class="scr" onclick="tP(event)"><img id="pi" style="width:100%;height:100%;object-fit:contain;display:none"><div id="pp" style="color:#64748b;font-size:11px;text-align:center">Cihazı seçip <b>Aç</b>'a basın</div></div>
+  <div style="font-size:10px;color:#94a3b8;text-align:center">Dokunmatik kontrol aktif</div>
 </div>
 <script>
-  document.body.style.paddingRight = "270px";
-  function toggleMirror(on) {
-    const d = getSel();
-    if (!d) { addLog("[UYARI] Once cihaz baglayip secin!", "err"); return; }
-    if (on) { pywebview.api.start_screen_mirror(d.serial); }
-    else { pywebview.api.stop_screen_mirror(); document.getElementById("phone-img").style.display="none"; document.getElementById("phone-placeholder").style.display="block"; }
-  }
-  function updatePhoneScreen(src) {
-    const img = document.getElementById("phone-img");
-    const ph = document.getElementById("phone-placeholder");
-    if (src === "FASTBOOT") {
-      img.style.display = "none"; ph.style.display = "block";
-      ph.innerHTML = "<strong style='color:#00ff66;'>FASTBOOT / YAZMA MODU</strong><br><span style='font-size:10px;'>Sistem yazılırken ekran kilitlidir</span>";
-    } else {
-      img.src = src; img.style.display = "block"; ph.style.display = "none";
-    }
-  }
-  function tapScreen(e) {
-    const img = document.getElementById("phone-img");
-    const d = getSel();
-    if (!d || img.style.display === "none" || !img.naturalWidth) return;
-    const rect = img.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * img.naturalWidth;
-    const y = ((e.clientY - rect.top) / rect.height) * img.naturalHeight;
-    pywebview.api.send_tap(d.serial, x, y);
-  }
-</script>
-
-</body>
-</html>
+let dl=[];function addLog(m,c){const b=document.getElementById("lb"),d=document.createElement("div");if(c)d.className=c;d.textContent=m;b.appendChild(d);b.scrollTop=b.scrollHeight}
+function setProgress(p){document.getElementById("pb").style.width=p+"%"}
+function renderDevices(l){dl=l;document.getElementById("tb").innerHTML=l.length?l.map((d,i)=>`<tr><td><input type="radio" name="dv" value="${i}" ${i===0?'checked':''}></td><td>${d.serial}</td><td><b>${d.model}</b></td><td>${d.mac}</td><td>${d.mode}</td><td>${d.ram}GB → <b>${d.target}</b></td></tr>`).join(""):'<tr><td colspan="6" style="text-align:center;color:#94a3b8">Cihaz bulunamadı.</td></tr>'}
+function gS(){const r=document.querySelector("input[name=dv]:checked");if(!r||!dl.length){addLog("[UYARI] Once cihaz secin!","err");return null}return dl[+r.value]}
+function updateHealth(h){document.getElementById("ht").textContent=`Pil: ${h.bat} | Sıcaklık: ${h.temp} | Disk: ${h.disk}`}
+function dH(){const d=gS();if(d)pywebview.api.get_health(d.serial)}function dP(t){const d=gS();if(d)pywebview.api.power_action(d.serial,d.mode,t)}
+function dB(){const d=gS();if(d)pywebview.api.backup_partitions(d.serial)}function dC(){const d=gS();if(d)pywebview.api.select_and_flash_img(d.serial,document.getElementById("ps").value)}
+function dD(){const d=gS();if(d)pywebview.api.debloat_device(d.serial)}function dM(){const d=gS();if(d)pywebview.api.install_magisk(d.serial)}
+function tM(o){const d=gS();if(!d)return;if(o)pywebview.api.start_mirror(d.serial);else{pywebview.api.stop_mirror();document.getElementById("pi").style.display="none";document.getElementById("pp").style.display="block"}}
+function updateScreen(s){const i=document.getElementById("pi"),p=document.getElementById("pp");if(s==="FASTBOOT"){i.style.display="none";p.style.display="block";p.textContent="FASTBOOT MODU"}else{i.src=s;i.style.display="block";p.style.display="none"}}
+function tP(e){const i=document.getElementById("pi"),d=gS();if(!d||i.style.display==="none"||!i.naturalWidth)return;const r=i.getBoundingClientRect();pywebview.api.send_tap(d.serial,((e.clientX-r.left)/r.width)*i.naturalWidth,((e.clientY-r.top)/r.height)*i.naturalHeight)}
+function sF(){const d=gS();if(d)pywebview.api.flash_ceuxos(d.serial,d.mode,d.ram,document.getElementById("cg").checked,document.getElementById("cu").checked)}
+</script></body></html>
