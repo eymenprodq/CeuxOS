@@ -84,13 +84,13 @@ class Api:
             if rc == 0:
                 for l in out.splitlines()[1:]:
                     p = l.split()
-                    if len(p) >= 2 and p[1] == "device":
+                    if len(p) >= 2 and p[1] in ("device", "recovery", "sideload"):
                         s = p[0]
                         _, mdl = run_cmd([self._adb(), "-s", s, "shell", "getprop", "ro.product.model"], 5)
                         _, mem = run_cmd([self._adb(), "-s", s, "shell", "grep", "MemTotal", "/proc/meminfo"], 5)
                         _, mac = run_cmd([self._adb(), "-s", s, "shell", "cat", "/sys/class/net/wlan0/address"], 5)
                         m = re.search(r"(\d+)", mem); rg = round(int(m.group(1))/1048576.0, 1) if m else 4.0
-                        devs.append({"serial": s, "model": mdl.strip() or "Android", "mac": mac.strip() or "-", "mode": "ADB", "ram": rg, "target": self._pick(rg)})
+                        devs.append({"serial": s, "model": mdl.strip() or "Android", "mac": mac.strip() or "-", "mode": p[1].upper(), "ram": rg, "target": self._pick(rg)})
             rc2, out2 = run_cmd([self._fb(), "devices"], 10)
             if rc2 == 0:
                 for l in out2.splitlines():
@@ -99,6 +99,32 @@ class Api:
             self._js(f"renderDevices({json.dumps(devs)})")
             self._log(f"[+] {len(devs)} cihaz bulundu." if devs else "Bagli cihaz bulunamadi.", "ok" if devs else "")
         threading.Thread(target=w, daemon=True).start()
+
+    def sideload_zip(self, s):
+        res = self.win.create_file_dialog(webview.OPEN_DIALOG, file_types=("ZIP Paketi (*.zip)", "All (*.*)"))
+        if not res: return
+        zp = res[0]
+        def w():
+            self._log(f"[*] TWRP/Recovery Sideload baslatiliyor: {os.path.basename(zp)}...")
+            self._prog(25)
+            rc, out = run_cmd([self._adb(), "-s", s, "sideload", zp], 600)
+            if rc == 0 or "Total xfer" in out:
+                self._prog(100)
+                self._log("[BASARILI] ZIP paketi Sideload ile cihaza kuruldu!", "ok")
+            else:
+                self._log(f"[HATA] Cihazi TWRP > Gelismis > ADB Sideload moduna alin! ({out})", "err")
+        threading.Thread(target=w, daemon=True).start()
+
+    def samsung_download_mode(self, s):
+        def w():
+            self._log("[*] Samsung Download Mode (Odin/Heimdall) moduna geciliyor...")
+            rc, out = run_cmd([self._adb(), "-s", s, "reboot", "download"], 15)
+            if rc == 0:
+                self._log("[+] Cihaz Download Mode ekranina alindi! Heimdall/Odin ile .tar/.img yazabilirsiniz.", "ok")
+            else:
+                self._log("[BILGI] Cihaz kapaliyken Ses Acma + Ses Kisma tuslarina basili tutup USB takin.", "ok")
+        threading.Thread(target=w, daemon=True).start()
+
     def get_health(self, s):
         def w():
             _, b = run_cmd([self._adb(), "-s", s, "shell", "dumpsys", "battery"], 10)
