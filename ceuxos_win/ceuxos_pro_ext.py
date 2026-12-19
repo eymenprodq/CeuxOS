@@ -126,3 +126,32 @@ class ProFeatures:
             except Exception as e:
                 self.log(f"[HATA] Magisk indirme hatasi: {e}", "err")
         threading.Thread(target=worker, daemon=True).start()
+
+    def start_screen_mirror(self, serial):
+        self._mirror_active = True
+        def worker():
+            import base64, time
+            self.log("[*] Canli telefon ekrani yansitma baslatildi.", "ok")
+            while getattr(self, "_mirror_active", False):
+                try:
+                    p = subprocess.run([self.adb(), "-s", serial, "exec-out", "screencap", "-p"], capture_output=True, timeout=4, creationflags=NOWIN)
+                    if p.returncode == 0 and len(p.stdout) > 100:
+                        b64 = base64.b64encode(p.stdout).decode("ascii")
+                        self.js(f"updatePhoneScreen('data:image/png;base64,{b64}')")
+                    else:
+                        self.js("updatePhoneScreen('FASTBOOT')")
+                        time.sleep(1.5)
+                except Exception:
+                    self.js("updatePhoneScreen('FASTBOOT')")
+                    time.sleep(1.5)
+                time.sleep(0.35)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def stop_screen_mirror(self):
+        self._mirror_active = False
+        self.log("[*] Canli ekran yansitma durduruldu.")
+
+    def send_tap(self, serial, x, y):
+        def worker():
+            _run([self.adb(), "-s", serial, "shell", "input", "tap", str(int(x)), str(int(y))], 5)
+        threading.Thread(target=worker, daemon=True).start()

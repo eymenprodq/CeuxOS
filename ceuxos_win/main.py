@@ -96,6 +96,15 @@ class Api:
     
     def _pro(self):
         return ceuxos_pro_ext.ProFeatures(lambda: os.path.join(PT, "adb.exe"), lambda: os.path.join(PT, "fastboot.exe"), self._log, self._js)
+    
+    def start_screen_mirror(self, serial):
+        if not hasattr(self, "_pro_inst"): self._pro_inst = self._pro()
+        self._pro_inst.start_screen_mirror(serial)
+    def stop_screen_mirror(self):
+        if hasattr(self, "_pro_inst"): self._pro_inst.stop_screen_mirror()
+    def send_tap(self, serial, x, y):
+        if hasattr(self, "_pro_inst"): self._pro_inst.send_tap(serial, x, y)
+
     def get_health(self, serial): self._pro().get_health(serial)
     def power_action(self, serial, mode, target): self._pro().power_action(serial, mode, target)
     def backup_partitions(self, serial): self._pro().backup_partitions(serial)

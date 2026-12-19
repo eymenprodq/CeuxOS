@@ -276,5 +276,49 @@ input[type=radio],input[type=checkbox]{accent-color:var(--g);width:15px;height:1
       function reqMagisk() { const d = getSel(); if(d) pywebview.api.install_magisk(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
     </script>
     
+
+<div id="phone-mirror-box" style="position:fixed; right:14px; top:14px; bottom:14px; width:245px; background:#0f172a; border:2px solid #334155; border-radius:22px; padding:10px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; box-shadow:0 10px 25px rgba(0,0,0,0.2); z-index:99;">
+  <div style="width:100%; display:flex; justify-content:space-between; align-items:center; color:#e2e8f0; font-size:11px; font-weight:700; padding:0 4px;">
+    <span>CANLI EKRAN</span>
+    <div>
+      <button onclick="toggleMirror(true)" style="background:#10b981; color:#022c22; border:none; border-radius:4px; padding:2px 6px; font-weight:700; cursor:pointer;">Aç</button>
+      <button onclick="toggleMirror(false)" style="background:#ef4444; color:#fff; border:none; border-radius:4px; padding:2px 6px; font-weight:700; cursor:pointer;">Kapat</button>
+    </div>
+  </div>
+  <div id="screen-frame" onclick="tapScreen(event)" style="width:100%; flex:1; margin:8px 0; background:#020617; border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:crosshair; position:relative; border:1px solid #1e293b;">
+    <img id="phone-img" style="width:100%; height:100%; object-fit:contain; display:none;" />
+    <div id="phone-placeholder" style="color:#64748b; font-size:11px; text-align:center; padding:12px;">Cihazı seçip<br><strong style="color:#10b981;">Aç</strong> butonuna basın</div>
+  </div>
+  <div style="color:#94a3b8; font-size:10px; text-align:center;">Ekrana tıklayarak dokunmatik kontrol</div>
+</div>
+<script>
+  document.body.style.paddingRight = "270px";
+  function toggleMirror(on) {
+    const d = getSel();
+    if (!d) { addLog("[UYARI] Once cihaz baglayip secin!", "err"); return; }
+    if (on) { pywebview.api.start_screen_mirror(d.serial); }
+    else { pywebview.api.stop_screen_mirror(); document.getElementById("phone-img").style.display="none"; document.getElementById("phone-placeholder").style.display="block"; }
+  }
+  function updatePhoneScreen(src) {
+    const img = document.getElementById("phone-img");
+    const ph = document.getElementById("phone-placeholder");
+    if (src === "FASTBOOT") {
+      img.style.display = "none"; ph.style.display = "block";
+      ph.innerHTML = "<strong style='color:#00ff66;'>FASTBOOT / YAZMA MODU</strong><br><span style='font-size:10px;'>Sistem yazılırken ekran kilitlidir</span>";
+    } else {
+      img.src = src; img.style.display = "block"; ph.style.display = "none";
+    }
+  }
+  function tapScreen(e) {
+    const img = document.getElementById("phone-img");
+    const d = getSel();
+    if (!d || img.style.display === "none" || !img.naturalWidth) return;
+    const rect = img.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * img.naturalWidth;
+    const y = ((e.clientY - rect.top) / rect.height) * img.naturalHeight;
+    pywebview.api.send_tap(d.serial, x, y);
+  }
+</script>
+
 </body>
 </html>
