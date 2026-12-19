@@ -10,30 +10,13 @@ HTML = os.path.join(BASE, "ceuxos_flash_tool.html")
 APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "CeuxOS_FlashTool")
 BACKUP_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS_Yedekler")
 os.makedirs(APP_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
-def :
-    if not getattr(sys, "frozen", False): return
-    src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
-    desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
-    start = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Microsoft", "Windows", "Start Menu", "Programs", "CeuxOS Flash Tool.lnk")
-    try:
-        if os.path.abspath(src).lower() != os.path.abspath(dst).lower(): shutil.copy2(src, dst)
-        vp = os.path.join(APP_DIR, "sc.vbs")
-        open(vp, "w", encoding="utf-8").write(f'Set ws=WScript.CreateObject("WScript.Shell")\nSet s1=ws.CreateShortcut("{desk}"):s1.TargetPath="{dst}":s1.IconLocation="{dst},0":s1.Save\nSet s2=ws.CreateShortcut("{start}"):s2.TargetPath="{dst}":s2.IconLocation="{dst},0":s2.Save\n')
-        subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN); os.remove(vp)
-        open(uninst, "w", encoding="utf-8").write(f'@echo off\ntaskkill /F /IM CeuxOS_FlashTool.exe >nul 2>&1\ndel /f /q "{desk}" "{start}" >nul 2>&1\nreg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CeuxOSFlashTool" /f >nul 2>&1\nstart "" cmd /c "timeout /t 1 >nul & rmdir /s /q \\"{APP_DIR}\\""\n')
-        if winreg:
-            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CeuxOSFlashTool") as k:
-                winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "CeuxOS Flash Tool")
-                winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
-                winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f'cmd.exe /c "{uninst}"')
-    except Exception: pass
-
 
 def run_cmd(args, timeout=60):
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, creationflags=NOWIN, encoding="utf-8", errors="replace")
         return p.returncode, ((p.stdout or "") + "\n" + (p.stderr or "")).strip()
     except Exception as e: return 127, str(e)
+
 class Api:
     def __init__(self): self.win = None; self.mirror_on = False
     def _js(self, c):
@@ -44,102 +27,31 @@ class Api:
     def _prog(self, p): self._js(f"setProgress({int(p)})")
     def _adb(self): return os.path.join(PT, "adb.exe")
     def _fb(self): return os.path.join(PT, "fastboot.exe")
-    def _pick(self, r):
-        for lim, nm in [(1.2,"0.5 Nano (Android 8.1/9 Go)"),(2.2,"1.0 Lite (Android 10)"),(3.2,"1.5 Classic (Android 11)"),(4.2,"2.0 Core (Android 12L)"),(6.2,"2.5 Plus (Android 13)"),(8.2,"3.0 Pro (Android 14)")]:
-            if r <= lim: return f"CeuxOS {nm}"
-        return "CeuxOS 4.0 Ultra (Android 15+)"
-
 
     def run_setup(self):
         def w():
-            self._js("setStep(25, 'Kurulum klasoru hazirlaniyor...')"); time.sleep(0.5)
+            self._js("setStep(25, 'Kurulum klasoru hazirlaniyor...')"); time.sleep(0.4)
             src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
             desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
             start = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Microsoft", "Windows", "Start Menu", "Programs", "CeuxOS Flash Tool.lnk")
-            if getattr(sys, "frozen", False) and os.path.abspath(src).lower() != os.path.abspath(dst).lower():
-                shutil.copy2(src, dst)
-            self._js("setStep(55, 'Masaustu ve Baslat kisayollari olusturuluyor...')"); time.sleep(0.5)
+            if getattr(sys, "frozen", False) and os.path.abspath(src).lower() != os.path.abspath(dst).lower(): shutil.copy2(src, dst)
+            self._js("setStep(60, 'Kisayollar olusturuluyor...')"); time.sleep(0.4)
             vp = os.path.join(APP_DIR, "sc.vbs")
-            open(vp, "w", encoding="utf-8").write(f"Set ws=WScript.CreateObject(\"WScript.Shell\")\nSet s1=ws.CreateShortcut(\"{desk}\"):s1.TargetPath=\"{dst}\ ":s1.IconLocation=\"{dst},0\":s1.Save\nSet s2=ws.CreateShortcut(\"{start}\"):s2.TargetPath=\"{dst}\ ":s2.IconLocation=\"{dst},0\":s2.Save\n")
+            open(vp, "w", encoding="utf-8").write(f'Set ws=WScript.CreateObject("WScript.Shell")\nSet s1=ws.CreateShortcut("{desk}"):s1.TargetPath="{dst}":s1.IconLocation="{dst},0":s1.Save\nSet s2=ws.CreateShortcut("{start}"):s2.TargetPath="{dst}":s2.IconLocation="{dst},0":s2.Save\n')
             subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN)
             if os.path.exists(vp): os.remove(vp)
-            self._js("setStep(85, 'Windows Program Ekle/Kaldir kaydi yapiliyor...')"); time.sleep(0.5)
-            open(uninst, "w", encoding="utf-8").write(f"@echo off\ntaskkill /F /IM CeuxOS_FlashTool.exe >nul 2>&1\ndel /f /q \"{desk}\" \"{start}\" >nul 2>&1\nreg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CeuxOSFlashTool\" /f >nul 2>&1\nstart \"\" cmd /c \"timeout /t 1 >nul & rmdir /s /q \\\"{APP_DIR}\\\"\"\n")
+            open(uninst, "w", encoding="utf-8").write(f'@echo off\ntaskkill /F /IM CeuxOS_FlashTool.exe >nul 2>&1\ndel /f /q "{desk}" "{start}" >nul 2>&1\nreg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CeuxOSFlashTool" /f >nul 2>&1\nstart "" cmd /c "timeout /t 1 >nul & rmdir /s /q \\"{APP_DIR}\\""\n')
             if winreg:
                 with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CeuxOSFlashTool") as k:
                     winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "CeuxOS Flash Tool")
                     winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
-                    winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f"cmd.exe /c \"{uninst}\"")
-            self._js("setStep(100, 'Kurulum basariyla tamamlandi!'); finishInstall()")
+                    winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f'cmd.exe /c "{uninst}"')
+            self._js("setStep(100, 'Kurulum tamamlandi!'); finishInstall()")
         threading.Thread(target=w, daemon=True).start()
 
-    def launch_app(self):
-        self.win.resize(1060, 740)
-        self.win.load_url(HTML)
-
-    def scan_devices(self):
-        def w():
-            self._log("[*] Cihazlar taraniyor..."); devs = []
-            rc, out = run_cmd([self._adb(), "devices"], 10)
-            if rc == 0:
-                for l in out.splitlines()[1:]:
-                    p = l.split()
-                    if len(p) >= 2 and p[1] in ("device", "recovery", "sideload"):
-                        s = p[0]
-                        _, mdl = run_cmd([self._adb(), "-s", s, "shell", "getprop", "ro.product.model"], 5)
-                        _, mem = run_cmd([self._adb(), "-s", s, "shell", "grep", "MemTotal", "/proc/meminfo"], 5)
-                        _, mac = run_cmd([self._adb(), "-s", s, "shell", "cat", "/sys/class/net/wlan0/address"], 5)
-                        m = re.search(r"(\d+)", mem); rg = round(int(m.group(1))/1048576.0, 1) if m else 4.0
-                        devs.append({"serial": s, "model": mdl.strip() or "Android", "mac": mac.strip() or "-", "mode": p[1].upper(), "ram": rg, "target": self._pick(rg)})
-            rc2, out2 = run_cmd([self._fb(), "devices"], 10)
-            if rc2 == 0:
-                for l in out2.splitlines():
-                    p = l.split()
-                    if len(p) >= 2 and "fastboot" in p[1]: devs.append({"serial": p[0], "model": "Fastboot Cihaz", "mac": "-", "mode": "Fastboot", "ram": 4.0, "target": "CeuxOS 2.0 Core"})
-            self._js(f"renderDevices({json.dumps(devs)})")
-            self._log(f"[+] {len(devs)} cihaz bulundu." if devs else "Bagli cihaz bulunamadi.", "ok" if devs else "")
-        threading.Thread(target=w, daemon=True).start()
-
-    def sideload_zip(self, s):
-        res = self.win.create_file_dialog(webview.OPEN_DIALOG, file_types=("ZIP Paketi (*.zip)", "All (*.*)"))
-        if not res: return
-        zp = res[0]
-        def w():
-            self._log(f"[*] TWRP/Recovery Sideload baslatiliyor: {os.path.basename(zp)}...")
-            self._prog(25)
-            rc, out = run_cmd([self._adb(), "-s", s, "sideload", zp], 600)
-            if rc == 0 or "Total xfer" in out:
-                self._prog(100)
-                self._log("[BASARILI] ZIP paketi Sideload ile cihaza kuruldu!", "ok")
-            else:
-                self._log(f"[HATA] Cihazi TWRP > Gelismis > ADB Sideload moduna alin! ({out})", "err")
-        threading.Thread(target=w, daemon=True).start()
-
-    def samsung_download_mode(self, s):
-        def w():
-            self._log("[*] Samsung Download Mode (Odin/Heimdall) moduna geciliyor...")
-            rc, out = run_cmd([self._adb(), "-s", s, "reboot", "download"], 15)
-            if rc == 0:
-                self._log("[+] Cihaz Download Mode ekranina alindi! Heimdall/Odin ile .tar/.img yazabilirsiniz.", "ok")
-            else:
-                self._log("[BILGI] Cihaz kapaliyken Ses Acma + Ses Kisma tuslarina basili tutup USB takin.", "ok")
-        threading.Thread(target=w, daemon=True).start()
-
-    def get_health(self, s):
-        def w():
-            _, b = run_cmd([self._adb(), "-s", s, "shell", "dumpsys", "battery"], 10)
-            l = re.search(r"level:\s*(\d+)", b); t = re.search(r"temperature:\s*(\d+)", b)
-            pct = f"%{l.group(1)}" if l else "--"; deg = f"{int(t.group(1))/10.0:.1f}°C" if t else "--"
-            _, df = run_cmd([self._adb(), "-s", s, "shell", "df", "-h", "/data"], 10); dsk = "--"
-            for ln in df.splitlines():
-                if "/data" in ln or "/dev/" in ln:
-                    p = ln.split(); dsk = f"{p[2]}/{p[1]} ({p[4]})" if len(p) >= 5 else dsk
-            self._js(f"updateHealth({json.dumps({'bat': pct, 'temp': deg, 'disk': dsk})})")
-            self._log(f"[+] Saglik -> Pil: {pct} | Sicaklik: {deg} | Disk: {dsk}", "ok")
-        threading.Thread(target=w, daemon=True).start()
-
+    def launch_app(self): self.win.resize(1060, 740); self.win.load_url(HTML)
     def power_action(self, s, mode, t):
-        threading.Thread(target=lambda: self._log("[+] Komut gonderildi." if run_cmd(([self._fb() if mode=="Fastboot" else self._adb(), "-s", s, "reboot"] + ([] if t=="system" else [t])), 15)[0]==0 else "[HATA] Komut basarisiz", "ok"), daemon=True).start()
+        threading.Thread(target=lambda: self._log("[+] Komut gonderildi." if run_cmd(([self._fb() if mode=="Fastboot" else self._adb(), "-s", s, "reboot"] + ([] if t=="system" else [t])), 15)[0]==0 else "[HATA] Basarisiz", "ok"), daemon=True).start()
 
     def backup_partitions(self, s):
         def w():
@@ -170,9 +82,10 @@ class Api:
             try:
                 urllib.request.urlretrieve(gh + "topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk", apk)
                 rc, _ = run_cmd([self._adb(), "-s", s, "install", "-r", apk], 60)
-                self._log("[BASARILI] Magisk kuruldu!" if rc==0 else "[HATA] Magisk yuklenemedi", "ok" if rc==0 else "err")
+                self._log("[BASARILI] Magisk kuruldu!" if rc==0 else "[HATA] Yuklenemedi", "ok" if rc==0 else "err")
             except Exception as e: self._log(f"[HATA] {e}", "err")
         threading.Thread(target=w, daemon=True).start()
+
     def start_mirror(self, s):
         self.mirror_on = True
         def w():
@@ -204,10 +117,9 @@ class Api:
 
 if __name__ == "__main__":
     api = Api()
-    installed_exe = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe")
-    is_installed = getattr(sys, "frozen", False) and os.path.abspath(sys.executable).lower() == os.path.abspath(installed_exe).lower()
-    if is_installed or not getattr(sys, "frozen", False):
+    inst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe")
+    if (getattr(sys, "frozen", False) and os.path.abspath(sys.executable).lower() == os.path.abspath(inst).lower()) or not getattr(sys, "frozen", False):
         win = webview.create_window("CeuxOS Flash Tool v5.0 Pro", url=HTML, js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
     else:
-        win = webview.create_window("CeuxOS Kurulum Sihirbazı", url=os.path.join(BASE, "setup.html"), js_api=api, width=520, height=440, resizable=False)
+        win = webview.create_window("CeuxOS Kurulum Sihirbazi", url=os.path.join(BASE, "setup.html"), js_api=api, width=520, height=440, resizable=False)
     api.win = win; webview.start()
