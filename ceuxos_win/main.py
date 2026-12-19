@@ -59,7 +59,7 @@ class Api:
             self._js("setStep(100, 'Kurulum tamamlandi!'); finishInstall()")
         threading.Thread(target=w, daemon=True).start()
 
-    def launch_app(self): self.win.resize(1060, 740); self.win.load_url(HTML)
+    def launch_app(self): self.win.load_html(open(HTML, encoding="utf-8").read())
     def power_action(self, s, mode, t):
         threading.Thread(target=lambda: self._log("[+] Komut gonderildi." if run_cmd(([self._fb() if mode=="Fastboot" else self._adb(), "-s", s, "reboot"] + ([] if t=="system" else [t])), 15)[0]==0 else "[HATA] Basarisiz", "ok"), daemon=True).start()
 
@@ -132,7 +132,7 @@ if __name__ == "__main__":
     if (getattr(sys, "frozen", False) and os.path.abspath(sys.executable).lower() == os.path.abspath(inst).lower()) or not getattr(sys, "frozen", False):
         win = webview.create_window("CeuxOS Flash Tool v5.0 Pro", html=open(HTML, encoding="utf-8").read(), js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
     else:
-        win = webview.create_window("CeuxOS Kurulum Sihirbazi", html=open(os.path.join(BASE, "setup.html"), encoding="utf-8").read(), js_api=api, width=520, height=440, resizable=False)
+        win = webview.create_window("CeuxOS Kurulum Sihirbazi", html=open(os.path.join(BASE, "setup.html"), encoding="utf-8").read(), js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
     api.win = win; webview.start()
   except Exception:
     open(os.path.join(os.path.expanduser("~"), "Desktop", "ceuxos_hata.txt"), "w").write(traceback.format_exc())
