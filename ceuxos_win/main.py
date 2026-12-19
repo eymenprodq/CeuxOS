@@ -93,6 +93,18 @@ class Api:
         raise FlashError("Cihaz fastboot modunda görünmedi (seri no: %s). Sürücüyü ve USB kablosunu kontrol edin." % serial)
 
     # ---------- JS'ten çağrılanlar ----------
+    
+    def _pro(self):
+        return ceuxos_pro_ext.ProFeatures(lambda: os.path.join(PT, "adb.exe"), lambda: os.path.join(PT, "fastboot.exe"), self._log, self._js)
+    def get_health(self, serial): self._pro().get_health(serial)
+    def power_action(self, serial, mode, target): self._pro().power_action(serial, mode, target)
+    def backup_partitions(self, serial): self._pro().backup_partitions(serial)
+    def select_and_flash_img(self, serial, partition):
+        res = webview.windows[0].create_file_dialog(webview.OPEN_DIALOG, file_types=("Image Files (*.img)", "All files (*.*)"))
+        if res: self._pro().flash_custom_img(serial, partition, res[0])
+    def debloat_device(self, serial): self._pro().debloat_device(serial)
+    def install_magisk(self, serial): self._pro().install_magisk(serial)
+
     def scan_devices(self):
         found = []
         run([tool("adb"), "start-server"], 20)
@@ -228,5 +240,5 @@ class Api:
 
 
 if __name__ == "__main__":
-    webview.create_window("CeuxOS Flash Tool", url=os.path.join(getattr(sys, "_MEIPASS", BASE), "ceuxos_flash_tool.html"), js_api=Api(), width=680, height=560, resizable=False)
+    webview.create_window("CeuxOS Flash Tool", url=os.path.join(getattr(sys, "_MEIPASS", BASE), "ceuxos_flash_tool.html"), js_api=Api(), width=680, height=690, resizable=False)
     webview.start()

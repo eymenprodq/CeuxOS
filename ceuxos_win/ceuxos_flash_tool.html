@@ -234,5 +234,47 @@ input[type=radio],input[type=checkbox]{accent-color:var(--g);width:15px;height:1
   window.renderDevices([]);
 })();
 </script>
+
+    <div id="pro-panel" style="margin-top:12px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="color:#0f172a;">GELİŞMİŞ CİHAZ ARAÇLARI & SAĞLIK</strong>
+        <span id="health-badge" style="color:#059669; font-weight:600;">Pil: -- | Sıcaklık: -- | Disk: --</span>
+        <button onclick="reqHealth()" style="padding:3px 8px; font-size:11px; cursor:pointer;">Sağlık Oku</button>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+        <button onclick="reqPower('system')" style="padding:5px 9px; background:#334155; color:#fff; border:none; border-radius:5px; cursor:pointer;">Sistem Reboot</button>
+        <button onclick="reqPower('recovery')" style="padding:5px 9px; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer;">Recovery Modu</button>
+        <button onclick="reqPower('bootloader')" style="padding:5px 9px; background:#d97706; color:#fff; border:none; border-radius:5px; cursor:pointer;">Fastboot Modu</button>
+        <button onclick="reqBackup()" style="padding:5px 9px; background:#059669; color:#fff; border:none; border-radius:5px; cursor:pointer;">Boot & EFS Yedekle</button>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <select id="custom-part" style="padding:4px; border-radius:4px; border:1px solid #cbd5e1;">
+          <option value="recovery">recovery.img (TWRP)</option>
+          <option value="boot">boot.img</option>
+          <option value="system">system.img</option>
+          <option value="vbmeta">vbmeta.img</option>
+        </select>
+        <button onclick="reqCustomFlash()" style="padding:5px 9px; background:#4f46e5; color:#fff; border:none; border-radius:5px; cursor:pointer;">Dosya Seç & Yaz</button>
+        <button onclick="reqDebloat()" style="padding:5px 9px; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">Bloatware Temizle</button>
+        <button onclick="reqMagisk()" style="padding:5px 9px; background:#16a34a; color:#fff; border:none; border-radius:5px; cursor:pointer;">Magisk Root Kur</button>
+      </div>
+    </div>
+    <script>
+      function getSel() {
+        const r = document.querySelector("input[name=dev]:checked") || document.querySelector("tr.selected");
+        if (!window.selectedSerial && window.devices && window.devices.length > 0) return window.devices[0];
+        return window.currentDevice || (window.devices && window.devices[0]);
+      }
+      function updateHealth(d) {
+        document.getElementById("health-badge").innerText = `Pil: ${d.bat} | Sıcaklık: ${d.temp} | Disk: ${d.disk}`;
+      }
+      function reqHealth() { const d = getSel(); if(d) pywebview.api.get_health(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
+      function reqPower(t) { const d = getSel(); if(d) pywebview.api.power_action(d.serial, d.mode, t); else addLog("[UYARI] Once cihaz secin!", "err"); }
+      function reqBackup() { const d = getSel(); if(d) pywebview.api.backup_partitions(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
+      function reqCustomFlash() { const d = getSel(); if(d) pywebview.api.select_and_flash_img(d.serial, document.getElementById("custom-part").value); else addLog("[UYARI] Once cihaz secin!", "err"); }
+      function reqDebloat() { const d = getSel(); if(d) pywebview.api.debloat_device(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
+      function reqMagisk() { const d = getSel(); if(d) pywebview.api.install_magisk(d.serial); else addLog("[UYARI] Once cihaz secin!", "err"); }
+    </script>
+    
 </body>
 </html>
