@@ -7,7 +7,11 @@ except ImportError: winreg = None
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-PT = os.path.join(BASE, "platform-tools")
+PT_SRC = os.path.join(BASE, "platform-tools")
+PT = os.path.join(APP_DIR, "platform-tools")
+if os.path.isdir(PT_SRC) and not os.path.isfile(os.path.join(PT, "adb.exe")):
+    try: shutil.copytree(PT_SRC, PT, dirs_exist_ok=True)
+    except Exception: PT = PT_SRC
 HTML = os.path.join(BASE, "ceuxos_flash_tool.html")
 APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "CeuxOS_FlashTool")
 BACKUP_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS_Yedekler")
@@ -136,3 +140,5 @@ if __name__ == "__main__":
     api.win = win; webview.start()
   except Exception:
     open(os.path.join(os.path.expanduser("~"), "Desktop", "ceuxos_hata.txt"), "w").write(traceback.format_exc())
+
+# build_v5.1
