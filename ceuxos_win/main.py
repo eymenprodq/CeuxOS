@@ -7,6 +7,8 @@ except ImportError: winreg = None
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "CeuxOS_FlashTool")
+os.makedirs(APP_DIR, exist_ok=True)
 PT_SRC = os.path.join(BASE, "platform-tools")
 PT = os.path.join(APP_DIR, "platform-tools")
 if os.path.isdir(PT_SRC) and not os.path.isfile(os.path.join(PT, "adb.exe")):
