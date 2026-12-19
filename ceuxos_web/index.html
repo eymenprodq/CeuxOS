@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { margin:0; background:#030704; color:#e0ffe8; font-family:sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; }
+  .phone { width:350px; height:700px; border:4px solid #00ff66; border-radius:34px; background:#020503; box-shadow:0 0 35px rgba(0,255,102,0.3); position:relative; overflow:hidden; display:flex; flex-direction:column; padding:16px; box-sizing:border-box; }
+  .term { background:#06120a; border:1px solid #00aa44; border-radius:12px; padding:10px; font-family:monospace; font-size:12px; color:#00ff66; height:320px; overflow-y:auto; line-height:1.5; }
+  .btns { display:flex; gap:8px; margin-top:12px; }
+  button { flex:1; padding:12px; border:none; border-radius:10px; font-weight:bold; cursor:pointer; }
+  .y { background:#00ff66; color:#000; }
+  .n { background:#0b2615; color:#00ff66; border:1px solid #00ff66; }
+  #boot, #home { display:none; position:absolute; inset:0; background:#020503; flex-direction:column; justify-content:center; align-items:center; z-index:10; }
+  .ring { width:140px; height:140px; border-radius:50%; border:5px solid transparent; border-top-color:#00ff66; border-bottom-color:#00ff66; box-shadow:0 0 25px #00ff66; animation:spin 1.5s linear infinite; display:flex; justify-content:center; align-items:center; }
+  .c { font-size:80px; font-weight:900; color:#b4ffd2; text-shadow:0 0 25px #00ff66; }
+  .pwr { position:absolute; bottom:30px; text-align:center; color:#00ff66; font-size:11px; letter-spacing:2px; }
+  @keyframes spin { 100% { transform:rotate(360deg); } }
+  #home { background:radial-gradient(circle, #082412 0%, #020503 100%); justify-content:space-between; padding:40px 20px 25px; }
+  .card { background:rgba(0,255,102,0.08); border:1px solid #00ff66; border-radius:14px; padding:14px; font-size:13px; line-height:1.6; width:100%; box-sizing:border-box; }
+  .dock { display:flex; justify-content:space-around; width:100%; background:rgba(0,255,102,0.12); padding:10px; border-radius:16px; border:1px solid #00ff66; }
+  .ic { padding:10px 14px; border-radius:10px; background:#00ff66; color:#000; font-weight:bold; cursor:pointer; font-size:12px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <h3 style="text-align:center; color:#00ff66; margin:5px 0 12px;">CEUXOS RECOVERY v4.0</h3>
+  <div class="term" id="t"></div>
+  <div id="ctrl" style="margin-top:auto;">
+    <div style="font-size:12px; color:#88cc99; text-align:center;">GApps (Google Play) Kurulsun mu?</div>
+    <div class="btns">
+      <button class="y" onclick="run(true)">SES AÇMA (GApps)</button>
+      <button class="n" onclick="run(false)">SES KISMA (Saf)</button>
+    </div>
+  </div>
+  <div id="boot">
+    <div class="ring"><div class="c">C</div></div>
+    <div style="margin-top:22px; font-size:26px; font-weight:800; letter-spacing:4px;">CEUX <span style="color:#00ff66;">OS</span></div>
+    <div class="pwr">POWERED BY<br><b style="font-size:16px;">🤖 android</b></div>
+  </div>
+  <div id="home">
+    <div style="text-align:center;"><h1 style="font-size:50px; margin:0; text-shadow:0 0 15px #00ff66;">17:15</h1><p id="bg" style="color:#00ff66; margin:5px 0;"></p></div>
+    <div class="card" id="inf"></div>
+    <div class="dock">
+      <div class="ic" onclick="new Audio('/ceuxos_ringtone.wav').play()">ZİL</div>
+      <div class="ic" onclick="new Audio('/ceuxos_notif.wav').play()">BİLD</div>
+      <div class="ic" onclick="location.reload()">YENİLE</div>
+    </div>
+  </div>
+</div>
+<script>
+const t = document.getElementById('t'); let hw = {};
+const log = m => { t.innerHTML += m + "<br>"; t.scrollTop = t.scrollHeight; };
+fetch('/api/hw').then(r=>r.json()).then(d => {
+  hw = d;
+  log("CEUXOS INSTALLER v4.0");
+  log("[+] Mimari: " + d.arch);
+  log("[+] Algılanan RAM: " + d.mb + " MB (~" + d.gb + " GB)");
+  log("[+] Seçilen Profil: " + d.p);
+  log("--------------------------------");
+  log("[?] GApps kurulsun mu?");
+});
+function run(g) {
+  document.getElementById('ctrl').style.display = 'none';
+  const name = hw.p + (g ? " (GApps)" : " (Saf)");
+  const url = hw.u.replace("{V}", g ? "gapps" : "vanilla");
+  log("<br>[*] Hedef: " + name);
+  log("[*] Bağlanılan Link:<br><span style='color:#fff;word-break:break-all;'>" + url + "</span>");
+  setTimeout(()=>log("[*] İndiriliyor... %50"), 800);
+  setTimeout(()=>log("[+] Sisteme yazıldı & ZRAM açıldı!"), 1800);
+  setTimeout(()=>{
+    document.getElementById('boot').style.display = 'flex';
+    new Audio('/ceuxos_notif.wav').play().catch(()=>{});
+    setTimeout(()=>{
+      document.getElementById('boot').style.display = 'none';
+      document.getElementById('home').style.display = 'flex';
+      document.getElementById('bg').innerText = name;
+      document.getElementById('inf').innerHTML = "<b>Telefon Hakkında</b><br>• Sürüm: <b>"+name+"</b><br>• RAM: <b>"+hw.gb+" GB</b><br>• Taban: <b>"+hw.v+"</b>";
+    }, 3500);
+  }, 2600);
+}
+</script>
+</body>
+</html>
