@@ -1,5 +1,5 @@
 import os, sys, traceback
-os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-gpu"
+os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-gpu --disable-software-rasterizer --no-sandbox --disable-dev-shm-usage"
 import os, sys, re, json, shutil, subprocess, threading, urllib.request, lzma, base64, time
 import webview
 try: import winreg
@@ -19,12 +19,20 @@ def run_cmd(args, timeout=60):
         return p.returncode, ((p.stdout or "") + "\n" + (p.stderr or "")).strip()
     except Exception as e: return 127, str(e)
 
+import queue
 class Api:
-    def __init__(self): self.win = None; self.mirror_on = False
+    def __init__(self):
+        self.win = None
+        self.mirror_on = False
+        self.js_q = queue.Queue()
+    def poll_js(self):
+        out = []
+        while not self.js_q.empty():
+            try: out.append(self.js_q.get_nowait())
+            except Exception: break
+        return out
     def _js(self, c):
-        if self.win:
-            try: self.win.evaluate_js(c)
-            except Exception: pass
+        self.js_q.put(c)
     def _log(self, m, cls=""): self._js(f"addLog({json.dumps(m)}, {json.dumps(cls)})")
     def _prog(self, p): self._js(f"setProgress({int(p)})")
     def _adb(self): return os.path.join(PT, "adb.exe")
