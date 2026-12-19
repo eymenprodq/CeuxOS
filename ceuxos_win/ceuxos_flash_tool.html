@@ -30,6 +30,12 @@ table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;colo
 let dl=[];function addLog(m,c){const b=document.getElementById("lb"),d=document.createElement("div");if(c)d.className=c;d.textContent=m;b.appendChild(d);b.scrollTop=b.scrollHeight}
 function setProgress(p){document.getElementById("pb").style.width=p+"%"}
 
+
+window.addEventListener("pywebviewready", function() {
+  doScan();
+  if (pywebview.api.check_offline) pywebview.api.check_offline();
+});
+
 async function doScan() {
   document.getElementById("tb").innerHTML = '<tr><td colspan="6" style="text-align:center;color:#0284c7;font-weight:600;padding:10px">Cihazlar taranıyor...</td></tr>';
   try {

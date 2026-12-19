@@ -65,7 +65,12 @@ class Api:
             self._js({"fn":"setStep","args":[100,"Kurulum tamamlandi!"]});self._js({"fn":"finishInstall","args":[]})
         threading.Thread(target=w, daemon=True).start()
 
-    def launch_app(self): self.win.load_html(open(HTML, encoding="utf-8").read())
+    def launch_app(self):
+        dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe")
+        if os.path.isfile(dst):
+            subprocess.Popen([dst], creationflags=NOWIN)
+        if self.win:
+            self.win.destroy()
     def power_action(self, s, mode, t):
         threading.Thread(target=lambda: self._log("[+] Komut gonderildi." if run_cmd(([self._fb() if mode=="Fastboot" else self._adb(), "-s", s, "reboot"] + ([] if t=="system" else [t])), 15)[0]==0 else "[HATA] Basarisiz", "ok"), daemon=True).start()
 
