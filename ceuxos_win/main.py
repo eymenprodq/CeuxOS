@@ -10,7 +10,7 @@ HTML = os.path.join(BASE, "ceuxos_flash_tool.html")
 APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "CeuxOS_FlashTool")
 BACKUP_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS_Yedekler")
 os.makedirs(APP_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
-def install_win():
+def :
     if not getattr(sys, "frozen", False): return
     src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
     desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
@@ -27,7 +27,7 @@ def install_win():
                 winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
                 winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f'cmd.exe /c "{uninst}"')
     except Exception: pass
-install_win()
+
 
 def run_cmd(args, timeout=60):
     try:
@@ -48,6 +48,34 @@ class Api:
         for lim, nm in [(1.2,"0.5 Nano (Android 8.1/9 Go)"),(2.2,"1.0 Lite (Android 10)"),(3.2,"1.5 Classic (Android 11)"),(4.2,"2.0 Core (Android 12L)"),(6.2,"2.5 Plus (Android 13)"),(8.2,"3.0 Pro (Android 14)")]:
             if r <= lim: return f"CeuxOS {nm}"
         return "CeuxOS 4.0 Ultra (Android 15+)"
+
+
+    def run_setup(self):
+        def w():
+            self._js("setStep(25, 'Kurulum klasoru hazirlaniyor...')"); time.sleep(0.5)
+            src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
+            desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
+            start = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Microsoft", "Windows", "Start Menu", "Programs", "CeuxOS Flash Tool.lnk")
+            if getattr(sys, "frozen", False) and os.path.abspath(src).lower() != os.path.abspath(dst).lower():
+                shutil.copy2(src, dst)
+            self._js("setStep(55, 'Masaustu ve Baslat kisayollari olusturuluyor...')"); time.sleep(0.5)
+            vp = os.path.join(APP_DIR, "sc.vbs")
+            open(vp, "w", encoding="utf-8").write(f"Set ws=WScript.CreateObject(\"WScript.Shell\")\nSet s1=ws.CreateShortcut(\"{desk}\"):s1.TargetPath=\"{dst}\ ":s1.IconLocation=\"{dst},0\":s1.Save\nSet s2=ws.CreateShortcut(\"{start}\"):s2.TargetPath=\"{dst}\ ":s2.IconLocation=\"{dst},0\":s2.Save\n")
+            subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN)
+            if os.path.exists(vp): os.remove(vp)
+            self._js("setStep(85, 'Windows Program Ekle/Kaldir kaydi yapiliyor...')"); time.sleep(0.5)
+            open(uninst, "w", encoding="utf-8").write(f"@echo off\ntaskkill /F /IM CeuxOS_FlashTool.exe >nul 2>&1\ndel /f /q \"{desk}\" \"{start}\" >nul 2>&1\nreg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CeuxOSFlashTool\" /f >nul 2>&1\nstart \"\" cmd /c \"timeout /t 1 >nul & rmdir /s /q \\\"{APP_DIR}\\\"\"\n")
+            if winreg:
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CeuxOSFlashTool") as k:
+                    winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "CeuxOS Flash Tool")
+                    winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
+                    winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f"cmd.exe /c \"{uninst}\"")
+            self._js("setStep(100, 'Kurulum basariyla tamamlandi!'); finishInstall()")
+        threading.Thread(target=w, daemon=True).start()
+
+    def launch_app(self):
+        self.win.resize(1060, 740)
+        self.win.load_url(HTML)
 
     def scan_devices(self):
         def w():
@@ -150,5 +178,10 @@ class Api:
 
 if __name__ == "__main__":
     api = Api()
-    win = webview.create_window("CeuxOS Flash Tool v5.0 Pro", url=HTML, js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
+    installed_exe = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe")
+    is_installed = getattr(sys, "frozen", False) and os.path.abspath(sys.executable).lower() == os.path.abspath(installed_exe).lower()
+    if is_installed or not getattr(sys, "frozen", False):
+        win = webview.create_window("CeuxOS Flash Tool v5.0 Pro", url=HTML, js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
+    else:
+        win = webview.create_window("CeuxOS Kurulum Sihirbazı", url=os.path.join(BASE, "setup.html"), js_api=api, width=520, height=440, resizable=False)
     api.win = win; webview.start()
