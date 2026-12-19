@@ -1,3 +1,5 @@
+import os, sys, traceback
+os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-gpu"
 import os, sys, re, json, shutil, subprocess, threading, urllib.request, lzma, base64, time
 import webview
 try: import winreg
@@ -116,10 +118,13 @@ class Api:
         threading.Thread(target=w, daemon=True).start()
 
 if __name__ == "__main__":
+  try:
     api = Api()
     inst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe")
     if (getattr(sys, "frozen", False) and os.path.abspath(sys.executable).lower() == os.path.abspath(inst).lower()) or not getattr(sys, "frozen", False):
-        win = webview.create_window("CeuxOS Flash Tool v5.0 Pro", url=HTML, js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
+        win = webview.create_window("CeuxOS Flash Tool v5.0 Pro", html=open(HTML, encoding="utf-8").read(), js_api=api, width=1060, height=740, resizable=True, min_size=(960, 680))
     else:
-        win = webview.create_window("CeuxOS Kurulum Sihirbazi", url=os.path.join(BASE, "setup.html"), js_api=api, width=520, height=440, resizable=False)
+        win = webview.create_window("CeuxOS Kurulum Sihirbazi", html=open(os.path.join(BASE, "setup.html"), encoding="utf-8").read(), js_api=api, width=520, height=440, resizable=False)
     api.win = win; webview.start()
+  except Exception:
+    open(os.path.join(os.path.expanduser("~"), "Desktop", "ceuxos_hata.txt"), "w").write(traceback.format_exc())
