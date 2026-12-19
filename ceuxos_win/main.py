@@ -39,19 +39,19 @@ class Api:
         return out
     def _js(self, c):
         self.js_q.put(c)
-    def _log(self, m, cls=""): self._js(f"addLog({json.dumps(m)}, {json.dumps(cls)})")
-    def _prog(self, p): self._js(f"setProgress({int(p)})")
+    def _log(self, m, cls=""): self._js({"fn":"addLog","args":[m,cls]})
+    def _prog(self, p): self._js({"fn":"setProgress","args":[int(p)]})
     def _adb(self): return os.path.join(PT, "adb.exe")
     def _fb(self): return os.path.join(PT, "fastboot.exe")
 
     def run_setup(self):
         def w():
-            self._js("setStep(25, 'Kurulum klasoru hazirlaniyor...')"); time.sleep(0.4)
+            self._js({"fn":"setStep","args":[25,"Kurulum klasoru hazirlaniyor..."]}); time.sleep(0.4)
             src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
             desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
             start = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Microsoft", "Windows", "Start Menu", "Programs", "CeuxOS Flash Tool.lnk")
             if getattr(sys, "frozen", False) and os.path.abspath(src).lower() != os.path.abspath(dst).lower(): shutil.copy2(src, dst)
-            self._js("setStep(60, 'Kisayollar olusturuluyor...')"); time.sleep(0.4)
+            self._js({"fn":"setStep","args":[60,"Kisayollar olusturuluyor..."]}); time.sleep(0.4)
             vp = os.path.join(APP_DIR, "sc.vbs")
             open(vp, "w", encoding="utf-8").write(f'Set ws=WScript.CreateObject("WScript.Shell")\nSet s1=ws.CreateShortcut("{desk}"):s1.TargetPath="{dst}":s1.IconLocation="{dst},0":s1.Save\nSet s2=ws.CreateShortcut("{start}"):s2.TargetPath="{dst}":s2.IconLocation="{dst},0":s2.Save\n')
             subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN)
@@ -62,7 +62,7 @@ class Api:
                     winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "CeuxOS Flash Tool")
                     winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
                     winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f'cmd.exe /c "{uninst}"')
-            self._js("setStep(100, 'Kurulum tamamlandi!'); finishInstall()")
+            self._js({"fn":"setStep","args":[100,"Kurulum tamamlandi!"]});self._js({"fn":"finishInstall","args":[]})
         threading.Thread(target=w, daemon=True).start()
 
     def launch_app(self): self.win.load_html(open(HTML, encoding="utf-8").read())
@@ -107,8 +107,8 @@ class Api:
         def w():
             while self.mirror_on:
                 p = subprocess.run([self._adb(), "-s", s, "exec-out", "screencap", "-p"], capture_output=True, timeout=4, creationflags=NOWIN)
-                if p.returncode == 0 and len(p.stdout) > 100: self._js(f"updateScreen('data:image/png;base64,{base64.b64encode(p.stdout).decode('ascii')}')")
-                else: self._js("updateScreen('FASTBOOT')"); time.sleep(1.5)
+                if p.returncode == 0 and len(p.stdout) > 100: self._js({"fn":"updateScreen","args":["data:image/png;base64,"+base64.b64encode(p.stdout).decode("ascii")]})
+                else: self._js({"fn":"updateScreen","args":["FASTBOOT"]}); time.sleep(1.5)
                 time.sleep(0.4)
         threading.Thread(target=w, daemon=True).start()
     def stop_mirror(self): self.mirror_on = False

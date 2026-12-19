@@ -21,7 +21,7 @@
 </div>
 <button class="btn" id="sbtn" onclick="startInstall()">KURULUMU BAŞLAT</button>
 <script>
-setInterval(async()=>{try{for(const c of await pywebview.api.poll_js())eval(c)}catch(e){}},150);
+setInterval(async()=>{try{for(const c of await pywebview.api.poll_js()){if(window[c.fn])window[c.fn](...(c.args||[]))}}catch(e){}},150);
 
 function setStep(pct, txt){ document.getElementById("sb").style.width=pct+"%"; document.getElementById("st").textContent=txt; }
 function startInstall(){ document.getElementById("sbtn").disabled=true; document.getElementById("sbtn").textContent="KURULUYOR..."; pywebview.api.run_setup(); }
