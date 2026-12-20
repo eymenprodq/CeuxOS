@@ -1,29 +1,57 @@
-<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><style>
-*{box-sizing:border-box;font-family:'Segoe UI',sans-serif}body{margin:0;padding:24px;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;justify-content:space-between;height:100vh}
-.box{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:20px}.title{font-size:22px;font-weight:800;color:#10b981;margin-bottom:6px}
-.sub{font-size:13px;color:#94a3b8;margin-bottom:16px}.info{background:#0f172a;padding:12px;border-radius:8px;font-size:12px;color:#cbd5e1;line-height:1.6}
-.bar-wrap{background:#0f172a;height:10px;border-radius:99px;overflow:hidden;margin:14px 0}.bar{background:#10b981;height:100%;width:0%;transition:0.3s}
-.btn{width:100%;padding:13px;background:#10b981;color:#022c22;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer}
-</style></head><body>
+<!DOCTYPE html>
+<html lang="tr">
+<head><meta charset="UTF-8">
+<style>
+  body { background:#0f172a; color:#f8fafc; font-family:'Segoe UI',sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }
+  .box { background:#1e293b; border:1px solid #334155; border-radius:14px; padding:32px; width:460px; box-shadow:0 10px 30px rgba(0,0,0,0.4); }
+  h2 { margin:0 0 8px; color:#38bdf8; font-size:20px; }
+  p { color:#94a3b8; font-size:13px; margin:0 0 20px; }
+  .bar-bg { background:#0f172a; height:12px; border-radius:6px; overflow:hidden; margin-bottom:12px; }
+  .bar { background:linear-gradient(90deg,#0284c7,#10b981); height:100%; width:0%; transition:width 0.3s; }
+  .status { font-size:12px; color:#cbd5e1; margin-bottom:20px; min-height:18px; }
+  button { width:100%; background:#059669; color:white; border:none; padding:12px; border-radius:8px; font-weight:700; font-size:14px; cursor:pointer; }
+  button:disabled { background:#475569; cursor:not-allowed; }
+</style>
+</head>
+<body>
 <div class="box">
-  <div class="title">CeuxOS Flash Tool v5.0 Pro</div>
-  <div class="sub">Windows Kurulum Sihirbazı</div>
-  <div class="info">
-    <b>Kurulum Dizini:</b> C:\Users\...\AppData\Local\CeuxOS_FlashTool<br>
-    <b>Eklenecek Bileşenler:</b><br>
-    • CeuxOS Flash Tool v5.0 Pro Ana Uygulama<br>
-    • Dahili Google ADB & Fastboot Sürücüleri<br>
-    • Masaüstü ve Başlat Menüsü Kısayolları<br>
-    • Windows Program Ekle/Kaldır Kaydı
-  </div>
-  <div class="bar-wrap"><div class="bar" id="sb"></div></div>
-  <div id="st" style="font-size:12px;color:#34d399;text-align:center;min-height:18px">Kuruluma hazır.</div>
+  <h2>CeuxOS Flash Tool v5.0 Pro</h2>
+  <p>Windows Kurulum Sihirbazı &bull; Dahili ADB / Fastboot Sürücüleri</p>
+  <div class="bar-bg"><div class="bar" id="bar"></div></div>
+  <div class="status" id="st">Kuruluma hazır.</div>
+  <button id="btn" onclick="baslat()">KURULUMU BAŞLAT</button>
 </div>
-<button class="btn" id="sbtn" onclick="startInstall()">KURULUMU BAŞLAT</button>
 <script>
-setInterval(async()=>{try{for(const c of await pywebview.api.poll_js()){if(window[c.fn])window[c.fn](...(c.args||[]))}}catch(e){}},150);
-
-function setStep(pct, txt){ document.getElementById("sb").style.width=pct+"%"; document.getElementById("st").textContent=txt; }
-function startInstall(){ document.getElementById("sbtn").disabled=true; document.getElementById("sbtn").textContent="KURULUYOR..."; pywebview.api.run_setup(); }
-function finishInstall(){ document.getElementById("sbtn").disabled=false; document.getElementById("sbtn").textContent="UYGULAMAYI BAŞLAT"; document.getElementById("sbtn").onclick=()=>pywebview.api.launch_app(); }
-</script></body></html>
+  let done = false;
+  function setStep(p, msg) {
+    document.getElementById('bar').style.width = p + '%';
+    document.getElementById('st').textContent = msg;
+  }
+  function finishInstall() {
+    done = true;
+    const b = document.getElementById('btn');
+    b.disabled = false;
+    b.textContent = 'PROGRAMI BAŞLAT';
+    b.onclick = () => window.pywebview.api.launch_app();
+  }
+  function baslat() {
+    const b = document.getElementById('btn');
+    b.disabled = true;
+    b.textContent = 'Kuruluyor...';
+    setStep(15, 'Kurulum başlatılıyor...');
+    window.pywebview.api.run_setup();
+  }
+  window.addEventListener('pywebviewready', () => {
+    setInterval(async () => {
+      try {
+        const cmds = await window.pywebview.api.poll_js();
+        for (const c of cmds) {
+          if (c.fn === 'setStep') setStep(c.args[0], c.args[1]);
+          if (c.fn === 'finishInstall') finishInstall();
+        }
+      } catch(e) {}
+    }, 250);
+  });
+</script>
+</body>
+</html>
