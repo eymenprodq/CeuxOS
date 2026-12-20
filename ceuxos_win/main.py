@@ -71,6 +71,41 @@ class Api:
             subprocess.Popen([dst], creationflags=NOWIN)
         if self.win:
             self.win.destroy()
+    def scan_devices(self):
+        devs = []
+        rc, out = run_cmd([self._adb(), "devices"], 5)
+        if rc == 0:
+            for line in out.splitlines()[1:]:
+                if "\tdevice" in line or "\trecovery" in line or "\tsideload" in line:
+                    parts = line.split("\t")
+                    s, st = parts[0].strip(), parts[1].strip()
+                    mode = "Recovery" if st in ("recovery", "sideload") else "ADB"
+                    _, mdl = run_cmd([self._adb(), "-s", s, "shell", "getprop", "ro.product.model"], 4)
+                    _, mac = run_cmd([self._adb(), "-s", s, "shell", "cat", "/sys/class/net/wlan0/address"], 4)
+                    _, mem = run_cmd([self._adb(), "-s", s, "shell", "cat", "/proc/meminfo"], 4)
+                    ram_gb = 4.0
+                    m = re.search(r"MemTotal:\s+(\d+)", mem)
+                    if m: ram_gb = round(int(m.group(1)) / 1048576, 1)
+                    hedef = "CeuxOS Lite (Go)" if ram_gb <= 2.2 else "CeuxOS Pro (Full)"
+                    devs.append({"serial": s, "model": mdl.strip() or "Android Cihaz", "mac": mac.strip() if ":" in mac else "02:00:00:00:00:00", "mode": mode, "ram": f"{ram_gb} GB -> {hedef}", "ram_gb": ram_gb})
+        rc_fb, out_fb = run_cmd([self._fb(), "devices"], 5)
+        if rc_fb == 0:
+            for line in out_fb.splitlines():
+                if "fastboot" in line:
+                    s = line.split()[0].strip()
+                    devs.append({"serial": s, "model": "Fastboot Cihazı", "mac": "--", "mode": "Fastboot", "ram": "4.0 GB -> CeuxOS Pro", "ram_gb": 4.0})
+        return devs
+
+    def read_health(self, s):
+        _, bat = run_cmd([self._adb(), "-s", s, "shell", "dumpsys", "battery"], 5)
+        lvl = re.search(r"level:\s*(\d+)", bat)
+        tmp = re.search(r"temperature:\s*(\d+)", bat)
+        _, df = run_cmd([self._adb(), "-s", s, "shell", "df", "-h", "/data"], 5)
+        disk = "--"
+        for line in df.splitlines():
+            if "/data" in line and len(line.split()) >= 4: disk = f"{line.split()[3]} Boş"
+        return f"Pil: {f"%{lvl.group(1)}" if lvl else "--"} | Sıcaklık: {f"{int(tmp.group(1))/10:.1f}°C" if tmp else "--"} | Disk: {disk}"
+
     def power_action(self, s, mode, t):
         threading.Thread(target=lambda: self._log("[+] Komut gonderildi." if run_cmd(([self._fb() if mode=="Fastboot" else self._adb(), "-s", s, "reboot"] + ([] if t=="system" else [t])), 15)[0]==0 else "[HATA] Basarisiz", "ok"), daemon=True).start()
 
