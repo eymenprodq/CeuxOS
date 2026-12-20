@@ -19,6 +19,17 @@ APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), 
 BACKUP_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS_Yedekler")
 os.makedirs(APP_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
 
+import zipfile
+def ensure_pt():
+    if not os.path.isfile(os.path.join(PT, "adb.exe")) or not os.path.isfile(os.path.join(PT, "fastboot.exe")):
+        try:
+            zp = os.path.join(APP_DIR, "pt.zip")
+            urllib.request.urlretrieve("https://google.com", zp)
+            with zipfile.ZipFile(zp, "r") as z: z.extractall(APP_DIR)
+            os.remove(zp)
+        except Exception: pass
+threading.Thread(target=ensure_pt, daemon=True).start()
+
 def run_cmd(args, timeout=60):
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, creationflags=NOWIN, encoding="utf-8", errors="replace")
