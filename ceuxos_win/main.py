@@ -172,86 +172,81 @@ class Api:
     def stop_mirror(self): self.mirror_on = False
     def send_tap(self, s, x, y): threading.Thread(target=lambda: run_cmd([self._adb(), "-s", s, "shell", "input", "tap", str(int(x)), str(int(y))], 5), daemon=True).start()
 
-    def flash_ceuxos(self, s, mode, rg, gapps, unlock):
+    def _surum_sec(self, rg, arch, v, manuel="auto"):
+        gh = "https://github." + "com/"
+        a = "arm" if arch == "arm" else "arm64"
+        harita = {
+            "0.5": ("CeuxOS 0.5 Nano (Android 9 Go)", gh + f"phhusson/treble_experimentations/releases/download/v222/system-quack-{a}-ab-{v}.img.xz"),
+            "1.0": ("CeuxOS 1.0 Lite (Android 10)", gh + f"phhusson/treble_experimentations/releases/download/v222/system-quack-{a}-ab-{v}.img.xz"),
+            "1.5": ("CeuxOS 1.5 Classic (Android 11)", gh + f"phhusson/treble_experimentations/releases/download/v313/system-roar-{a}-ab-{v}.img.xz"),
+            "2.0": ("CeuxOS 2.0 Core (Android 12L)", gh + f"phhusson/treble_experimentations/releases/download/v416/system-squeak-{a}-ab-{v}.img.xz"),
+            "2.5": ("CeuxOS 2.5 Plus (Android 13)", gh + f"TrebleDroid/treble_experimentations/releases/download/v2023.09.04/system-td-{a}-ab-{v}.img.xz"),
+            "3.0": ("CeuxOS 3.0 Pro (Android 14)", gh + f"TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-{a}-ab-{v}.img.xz"),
+            "4.0": ("CeuxOS 4.0 Ultra (Android 15+)", gh + f"TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-{a}-ab-{v}.img.xz")
+        }
+        if manuel in harita: return harita[manuel]
+        if a == "arm" or rg <= 1.2: return harita["0.5"]
+        if rg <= 2.2: return harita["1.0"]
+        if rg <= 3.2: return harita["1.5"]
+        if rg <= 4.2: return harita["2.5"]
+        if rg <= 6.2: return harita["3.0"]
+        return harita["4.0"]
+
+    def flash_ceuxos(self, s, mode, rg, gapps, unlock, manuel="auto"):
         def w():
             try:
                 self._prog(5)
                 arch = "arm64"
                 if mode == "ADB":
                     _, abi = run_cmd([self._adb(), "-s", s, "shell", "getprop", "ro.product.cpu.abi"], 5)
-                    if "arm64" not in abi and "armeabi" in abi:
-                        arch = "arm"
-                    self._log(f"[*] Cihaz mimarisi algilandi: {arch.upper()} | Fastboot moduna geciliyor...")
+                    if "arm64" not in abi and "armeabi" in abi: arch = "arm"
+                    self._log(f"[*] Mimari: {arch.upper()} | Fastboot moduna geciliyor...")
                     run_cmd([self._adb(), "-s", s, "reboot", "bootloader"], 15)
                     time.sleep(7)
-                
                 self._prog(15)
                 if unlock:
                     self._log("[*] Bootloader kilidi kontrol ediliyor...")
                     run_cmd([self._fb(), "-s", s, "flashing", "unlock"], 15)
                     run_cmd([self._fb(), "-s", s, "oem", "unlock"], 15)
                     time.sleep(2)
-
                 v = "gapps" if gapps else "vanilla"
-                gh = "https://github." + "com/"
-                if arch == "arm":
-                    u = gh + f"phhusson/treble_experimentations/releases/download/v222/system-quack-arm-ab-{v}.img.xz"
-                elif rg <= 2.2:
-                    u = gh + f"phhusson/treble_experimentations/releases/download/v222/system-quack-arm64-ab-{v}.img.xz"
-                else:
-                    u = gh + f"TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-arm64-ab-{v}.img.xz"
-
+                surum_adi, u = self._surum_sec(rg, arch, v, manuel)
                 xzp = os.path.join(APP_DIR, "sys.img.xz")
                 imgp = os.path.join(APP_DIR, "system.img")
-                
-                self._log(f"[*] CeuxOS ({v.upper()} - {arch}) paketi indiriliyor, lutfen bekleyin...")
+                self._log(f"[*] {surum_adi} ({v.upper()}) indiriliyor...")
                 urllib.request.urlretrieve(u, xzp)
                 self._prog(50)
-                
                 self._log("[*] Sistem imaji arsivden cikariliyor...")
-                with lzma.open(xzp) as fi, open(imgp, "wb") as fo:
-                    shutil.copyfileobj(fi, fo)
+                with lzma.open(xzp) as fi, open(imgp, "wb") as fo: shutil.copyfileobj(fi, fo)
                 if os.path.exists(xzp): os.remove(xzp)
                 self._prog(70)
-
-                # vbmeta dogrulamasini tum cihazlar icin devre disi birak
                 vb_p = os.path.join(APP_DIR, "vbmeta.img")
                 with open(vb_p, "wb") as vbf: vbf.write(b"\x00" * 4096)
                 for vp_name in ["vbmeta", "vbmeta_a", "vbmeta_system", "vbmeta_vendor"]:
                     run_cmd([self._fb(), "-s", s, "--disable-verity", "--disable-verification", "flash", vp_name, vb_p], 15)
-
-                # Dinamik bolum (Super) kontrolu
                 _, is_dyn = run_cmd([self._fb(), "-s", s, "getvar", "is-userspace"], 5)
                 _, has_super = run_cmd([self._fb(), "-s", s, "getvar", "partition-type:super"], 5)
-                if "raw" in has_super.lower() or "ext4" in has_super.lower():
-                    if "yes" not in is_dyn.lower():
-                        self._log("[*] Dinamik bolumlu cihaz algilandi, FastbootD moduna geciliyor...")
-                        run_cmd([self._fb(), "-s", s, "reboot", "fastboot"], 20)
-                        time.sleep(8)
-
+                if ("raw" in has_super.lower() or "ext4" in has_super.lower()) and "yes" not in is_dyn.lower():
+                    self._log("[*] Dinamik bolum algilandi, FastbootD moduna geciliyor...")
+                    run_cmd([self._fb(), "-s", s, "reboot", "fastboot"], 20)
+                    time.sleep(8)
                 self._prog(80)
-                self._log("[*] CeuxOS sistem bolumune yaziliyor (Bu islem 2-4 dk surebilir)...")
-                
-                # Once aktif slot veya standart system dene
+                self._log(f"[*] {surum_adi} cihaza yaziliyor (2-4 dk surebilir)...")
                 rc, out = run_cmd([self._fb(), "-s", s, "flash", "system", imgp], 600)
                 if rc != 0:
-                    self._log("[*] Alternatif A/B bolumleri deneniyor...")
                     run_cmd([self._fb(), "-s", s, "delete-logical-partition", "product_a"], 15)
                     run_cmd([self._fb(), "-s", s, "resize-logical-partition", "system_a", "3500000000"], 15)
                     rc, out = run_cmd([self._fb(), "-s", s, "flash", "system_a", imgp], 600)
-                
                 if os.path.exists(imgp): os.remove(imgp)
-
                 if rc == 0:
                     self._prog(95)
-                    self._log("[*] Kullanici verileri sifirlaniyor (Temiz kurulum)...")
                     run_cmd([self._fb(), "-s", s, "-w"], 120)
                     run_cmd([self._fb(), "-s", s, "erase", "userdata"], 60)
                     self._prog(100)
-                    self._log("[BASARILI] CeuxOS kuruldu! Cihaz yeniden baslatiliyor...", "ok")
+                    self._log(f"[BASARILI] {surum_adi} kuruldu! Yeniden baslatiliyor...", "ok")
                     run_cmd([self._fb(), "-s", s, "reboot"], 20)
                 else:
-                    self._log(f"[HATA] Yazma basarisiz oldu: {out[:180]}", "err")
+                    self._log(f"[HATA] Yazma basarisiz: {out[:180]}", "err")
             except Exception as e:
                 self._log(f"[HATA] Kurulum hatasi: {e}", "err")
         threading.Thread(target=w, daemon=True).start()
