@@ -1,6 +1,8 @@
 import os, sys, re, shutil, subprocess, threading, urllib.request, lzma, time, ctypes
-try: ctypes.windll.shcore.SetProcessDpiAwareness(1)
-except Exception: pass
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)
+except Exception:
+    pass
 
 import customtkinter as ctk
 from tkinter import ttk, filedialog
@@ -13,33 +15,26 @@ NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "CeuxOS_FlashTool")
 BACKUP_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS_Yedekler")
-os.makedirs(APP_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
+os.makedirs(APP_DIR, exist_ok=True)
+os.makedirs(BACKUP_DIR, exist_ok=True)
 
 PT_SRC = os.path.join(BASE, "platform-tools")
 PT = os.path.join(APP_DIR, "platform-tools")
 if os.path.isdir(PT_SRC) and not os.path.isfile(os.path.join(PT, "adb.exe")):
-    try: shutil.copytree(PT_SRC, PT, dirs_exist_ok=True)
-    except Exception: PT = PT_SRC
+    try:
+        shutil.copytree(PT_SRC, PT, dirs_exist_ok=True)
+    except Exception:
+        PT = PT_SRC
 
-ADB = os.path.join(PT, "adb.exe"); FB = os.path.join(PT, "fastboot.exe")
+ADB = os.path.join(PT, "adb.exe")
+FB = os.path.join(PT, "fastboot.exe")
 
 def run_cmd(args, timeout=60):
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, creationflags=NOWIN, encoding="utf-8", errors="replace")
         return p.returncode, ((p.stdout or "") + "\n" + (p.stderr or "")).strip()
-    except Exception as e: return 127, str(e)
-
-def install_shortcuts():
-    if not getattr(sys, "frozen", False): return
-    src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe")
-    desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
-    try:
-        if os.path.abspath(src).lower() != os.path.abspath(dst).lower(): shutil.copy2(src, dst)
-        vp = os.path.join(APP_DIR, "sc.vbs")
-        open(vp, "w", encoding="utf-8").write(f'Set ws=WScript.CreateObject("WScript.Shell")\nSet s=ws.CreateShortcut("{desk}"):s.TargetPath="{dst}":s.IconLocation="{dst},0":s.Save\n')
-        subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN)
-        if os.path.exists(vp): os.remove(vp)
-    except Exception: pass
+    except Exception as e:
+        return 127, str(e)
 
 class CeuxApp(ctk.CTk):
     def __init__(self):
@@ -47,9 +42,9 @@ class CeuxApp(ctk.CTk):
         self.title("CeuxOS Flash Tool v6.5 Pro")
         self.geometry("1120x740")
         self.configure(fg_color="#070d0a")
-        self.devs = []; self.mirror_active = False
+        self.devs = []
+        self.mirror_active = False
         self._build_ui()
-        install_shortcuts()
         self.after(300, self.scan_devices)
 
     def _build_ui(self):
@@ -57,15 +52,17 @@ class CeuxApp(ctk.CTk):
         left.pack(side="left", fill="both", expand=True, padx=16, pady=16)
 
         right = ctk.CTkFrame(self, fg_color="#0d1612", width=270, corner_radius=20, border_width=1, border_color="#1e3a2f")
-        right.pack(side="right", fill="y", padx=(0, 16), pady=16); right.pack_propagate(False)
+        right.pack(side="right", fill="y", padx=(0, 16), pady=16)
+        right.pack_propagate(False)
 
         top = ctk.CTkFrame(left, fg_color="#0d1612", corner_radius=14, border_width=1, border_color="#1e3a2f")
         top.pack(fill="x")
         ctk.CTkLabel(top, text="CeuxOS", text_color="#00ff66", font=("Segoe UI", 22, "bold")).pack(side="left", padx=(16, 4), pady=12)
         ctk.CTkLabel(top, text="Flash Tool v6.5 Pro", text_color="#94a3b8", font=("Segoe UI", 13)).pack(side="left", pady=12)
-        ctk.CTkButton(top, text="🔄 Cihazları Yenile", fg_color="#0284c7", hover_color="#0369a1", corner_radius=10, font=("Segoe UI", 12, "bold"), command=self.scan_devices).pack(side="right", padx=14)
+        ctk.CTkButton(top, text="Cihazlari Yenile", fg_color="#0284c7", hover_color="#0369a1", corner_radius=10, font=("Segoe UI", 12, "bold"), command=self.scan_devices).pack(side="right", padx=14)
 
-        style = ttk.Style(self); style.theme_use("clam")
+        style = ttk.Style(self)
+        style.theme_use("clam")
         style.configure("Treeview", background="#0d1612", foreground="#f8fafc", fieldbackground="#0d1612", rowheight=30, borderwidth=0, font=("Segoe UI", 10))
         style.configure("Treeview.Heading", background="#13221c", foreground="#00ff66", font=("Segoe UI", 10, "bold"), relief="flat")
         style.map("Treeview", background=[("selected", "#065f46")])
@@ -73,42 +70,55 @@ class CeuxApp(ctk.CTk):
         t_box = ctk.CTkFrame(left, fg_color="#0d1612", corner_radius=14, border_width=1, border_color="#1e3a2f")
         t_box.pack(fill="x", pady=10)
         self.tree = ttk.Treeview(t_box, columns=("serial","model","mac","mode","target"), show="headings", height=3)
-        for c, h, w in [("serial","Seri No",110),("model","Model",140),("mac","MAC Adresi",135),("mode","Mod",80),("target","RAM / Hedef Sürüm",240)]:
-            self.tree.heading(c, text=h); self.tree.column(c, width=w)
+        for c, h, w in [("serial","Seri No",110),("model","Model",140),("mac","MAC Adresi",135),("mode","Mod",80),("target","RAM / Hedef Surum",240)]:
+            self.tree.heading(c, text=h)
+            self.tree.column(c, width=w)
         self.tree.pack(fill="x", padx=8, pady=8)
 
         opt_f = ctk.CTkFrame(left, fg_color="transparent")
         opt_f.pack(fill="x", pady=2)
-        self.var_gapps = ctk.BooleanVar(value=True); self.var_unlock = ctk.BooleanVar(value=True)
+        self.var_gapps = ctk.BooleanVar(value=True)
+        self.var_unlock = ctk.BooleanVar(value=True)
         ctk.CTkCheckBox(opt_f, text="Google Play (GApps) Kur", variable=self.var_gapps, fg_color="#00ff66", text_color="#f8fafc", font=("Segoe UI", 12, "bold")).pack(side="left", padx=(4, 24))
-        ctk.CTkCheckBox(opt_f, text="Bootloader Kilidi Kapalıysa Aç", variable=self.var_unlock, fg_color="#00ff66", text_color="#f8fafc", font=("Segoe UI", 12, "bold")).pack(side="left")
+        ctk.CTkCheckBox(opt_f, text="Bootloader Kilidi Kapaliysa Ac", variable=self.var_unlock, fg_color="#00ff66", text_color="#f8fafc", font=("Segoe UI", 12, "bold")).pack(side="left")
 
         pro_f = ctk.CTkFrame(left, fg_color="#0d1612", corner_radius=14, border_width=1, border_color="#1e3a2f")
         pro_f.pack(fill="x", pady=10)
-        h_row = ctk.CTkFrame(pro_f, fg_color="transparent"); h_row.pack(fill="x", padx=12, pady=(10, 6))
-        self.lbl_health = ctk.CTkLabel(h_row, text="Pil: --  |  Sıcaklık: --  |  Depolama: --", text_color="#00ff66", font=("Segoe UI", 12, "bold")); self.lbl_health.pack(side="left")
-        ctk.CTkButton(h_row, text="Sağlık Oku", width=95, height=28, fg_color="#1e293b", hover_color="#334155", corner_radius=8, font=("Segoe UI", 11, "bold"), command=self.get_health).pack(side="right")
+        h_row = ctk.CTkFrame(pro_f, fg_color="transparent")
+        h_row.pack(fill="x", padx=12, pady=(10, 6))
+        self.lbl_health = ctk.CTkLabel(h_row, text="Pil: --  |  Sicaklik: --  |  Depolama: --", text_color="#00ff66", font=("Segoe UI", 12, "bold"))
+        self.lbl_health.pack(side="left")
+        ctk.CTkButton(h_row, text="Saglik Oku", width=95, height=28, fg_color="#1e293b", hover_color="#334155", corner_radius=8, font=("Segoe UI", 11, "bold"), command=self.get_health).pack(side="right")
 
-        r1 = ctk.CTkFrame(pro_f, fg_color="transparent"); r1.pack(fill="x", padx=10, pady=4)
+        r1 = ctk.CTkFrame(pro_f, fg_color="transparent")
+        r1.pack(fill="x", padx=10, pady=4)
         for txt, fg, hov, cmd in [("Sistem Reboot","#334155","#475569",lambda:self.power("system")), ("Recovery Modu","#0284c7","#0369a1",lambda:self.power("recovery")), ("Fastboot Modu","#d97706","#b45309",lambda:self.power("bootloader")), ("Boot/EFS Yedek","#059669","#047857",self.backup)]:
             ctk.CTkButton(r1, text=txt, fg_color=fg, hover_color=hov, corner_radius=8, height=32, font=("Segoe UI", 11, "bold"), command=cmd).pack(side="left", expand=True, fill="x", padx=3)
 
-        r2 = ctk.CTkFrame(pro_f, fg_color="transparent"); r2.pack(fill="x", padx=10, pady=(4, 10))
-        self.part_cb = ctk.CTkComboBox(r2, values=["recovery", "boot", "system", "vbmeta"], width=115, height=32, corner_radius=8); self.part_cb.set("recovery"); self.part_cb.pack(side="left", padx=3)
-        for txt, fg, hov, cmd in [("Dosya Seç & Yaz","#4f46e5","#4338ca",self.flash_img), ("Bloatware Sil","#dc2626","#b91c1c",self.debloat), ("Magisk Root","#16a34a","#15803d",self.magisk), ("TWRP Sideload (.ZIP)","#0d9488","#0f766e",self.sideload), ("Samsung Download","#1d4ed8","#1e40af",self.samsung_dl)]:
+        r2 = ctk.CTkFrame(pro_f, fg_color="transparent")
+        r2.pack(fill="x", padx=10, pady=(4, 10))
+        self.part_cb = ctk.CTkComboBox(r2, values=["recovery", "boot", "system", "vbmeta"], width=115, height=32, corner_radius=8)
+        self.part_cb.set("recovery")
+        self.part_cb.pack(side="left", padx=3)
+        for txt, fg, hov, cmd in [("Dosya Sec & Yaz","#4f46e5","#4338ca",self.flash_img), ("Bloatware Sil","#dc2626","#b91c1c",self.debloat), ("Magisk Root","#16a34a","#15803d",self.magisk), ("TWRP Sideload (.ZIP)","#0d9488","#0f766e",self.sideload), ("Samsung Download","#1d4ed8","#1e40af",self.samsung_dl)]:
             ctk.CTkButton(r2, text=txt, fg_color=fg, hover_color=hov, corner_radius=8, height=32, font=("Segoe UI", 11, "bold"), command=cmd).pack(side="left", expand=True, fill="x", padx=3)
 
         self.log_txt = ctk.CTkTextbox(left, fg_color="#050907", text_color="#cbd5e1", font=("Consolas", 11), corner_radius=12, border_width=1, border_color="#1e3a2f")
         self.log_txt.pack(fill="both", expand=True, pady=(0, 8))
 
-        self.prog = ctk.CTkProgressBar(left, height=10, corner_radius=99, progress_color="#00ff66"); self.prog.set(0); self.prog.pack(fill="x", pady=(0, 10))
-        ctk.CTkButton(left, text="SEÇİLİ CİHAZA CEUXOS KUR", fg_color="#00ff66", hover_color="#00cc52", text_color="#022c22", height=44, corner_radius=12, font=("Segoe UI", 14, "bold"), command=self.start_flash).pack(fill="x")
+        self.prog = ctk.CTkProgressBar(left, height=10, corner_radius=99, progress_color="#00ff66")
+        self.prog.set(0)
+        self.prog.pack(fill="x", pady=(0, 10))
+        ctk.CTkButton(left, text="SECILI CIHAZA CEUXOS KUR", fg_color="#00ff66", hover_color="#00cc52", text_color="#022c22", height=44, corner_radius=12, font=("Segoe UI", 14, "bold"), command=self.start_flash).pack(fill="x")
 
-        m_top = ctk.CTkFrame(right, fg_color="transparent"); m_top.pack(fill="x", padx=12, pady=(12, 6))
+        m_top = ctk.CTkFrame(right, fg_color="transparent")
+        m_top.pack(fill="x", padx=12, pady=(12, 6))
         ctk.CTkLabel(m_top, text="CANLI EKRAN", text_color="#f8fafc", font=("Segoe UI", 11, "bold")).pack(side="left")
         ctk.CTkButton(m_top, text="Kapat", width=48, height=24, fg_color="#ef4444", hover_color="#dc2626", corner_radius=6, font=("Segoe UI", 10, "bold"), command=self.stop_mirror).pack(side="right", padx=2)
-        ctk.CTkButton(m_top, text="Aç", width=42, height=24, fg_color="#00ff66", hover_color="#00cc52", text_color="#022c22", corner_radius=6, font=("Segoe UI", 10, "bold"), command=self.start_mirror).pack(side="right", padx=2)
-        self.lbl_screen = ctk.CTkLabel(right, text="Cihazı seçip\n'Aç' butonuna basın", text_color="#64748b", fg_color="#050907", corner_radius=14, font=("Segoe UI", 11)); self.lbl_screen.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        ctk.CTkButton(m_top, text="Ac", width=42, height=24, fg_color="#00ff66", hover_color="#00cc52", text_color="#022c22", corner_radius=6, font=("Segoe UI", 10, "bold"), command=self.start_mirror).pack(side="right", padx=2)
+        self.lbl_screen = ctk.CTkLabel(right, text="Cihazi secip\n'Ac' butonuna basin", text_color="#64748b", fg_color="#050907", corner_radius=14, font=("Segoe UI", 11))
+        self.lbl_screen.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        self.lbl_screen.bind("<Button-1>", self.on_screen_click)
     def log(self, msg):
         self.after(0, lambda: (self.log_txt.insert("end", f"[{time.strftime('%H:%M:%S')}] {msg}\n"), self.log_txt.see("end")))
 
@@ -155,18 +165,19 @@ class CeuxApp(ctk.CTk):
             self.log("[UYARI] Once listeden bir cihaz secin!")
             return None
         return self.devs[self.tree.index(sel[0])]
+
     def get_health(self):
         d = self.get_sel()
         if not d: return
         def w():
             _, b = run_cmd([ADB, "-s", d["serial"], "shell", "dumpsys", "battery"], 8)
             l = re.search(r"level:\s*(\d+)", b); t = re.search(r"temperature:\s*(\d+)", b)
-            pct = f"%{l.group(1)}" if l else "--"; deg = f"{int(t.group(1))/10.0:.1f}°C" if t else "--"
+            pct = f"%{l.group(1)}" if l else "--"; deg = f"{int(t.group(1))/10.0:.1f} C" if t else "--"
             _, df = run_cmd([ADB, "-s", d["serial"], "shell", "df", "-h", "/data"], 8); dsk = "--"
             for ln in df.splitlines():
                 if "/data" in ln or "/dev/" in ln:
                     p = ln.split(); dsk = f"{p[2]}/{p[1]} ({p[4]})" if len(p) >= 5 else dsk
-            self.after(0, lambda: self.lbl_health.configure(text=f"Pil: {pct}  |  Sıcaklık: {deg}  |  Depolama: {dsk}"))
+            self.after(0, lambda: self.lbl_health.configure(text=f"Pil: {pct}  |  Sicaklik: {deg}  |  Depolama: {dsk}"))
             self.log(f"[+] Saglik -> Pil: {pct} | Sicaklik: {deg} | Depolama: {dsk}")
         threading.Thread(target=w, daemon=True).start()
 
@@ -236,25 +247,47 @@ class CeuxApp(ctk.CTk):
     def start_mirror(self):
         d = self.get_sel()
         if not d: return
-        self.mirror_active = True; self.log("[*] Canli ekran yansitma baslatildi.")
+        self.mirror_active = True
+        self._mirror_serial = d["serial"]
+        self._orig_size = (1080, 2400)
+        self._disp_size = (230, 500)
+        self.log("[*] Canli ekran yansitma baslatildi (Ekrana tiklayarak kontrol edebilirsiniz).")
         def w():
+            scr = os.path.join(APP_DIR, "scr.png")
             while self.mirror_active:
-                scr = os.path.join(APP_DIR, "scr.png")
-                p = subprocess.run([ADB, "-s", d["serial"], "exec-out", "screencap", "-p"], capture_output=True, timeout=4, creationflags=NOWIN)
-                if p.returncode == 0 and len(p.stdout) > 100:
-                    open(scr, "wb").write(p.stdout)
-                    try:
+                try:
+                    run_cmd([ADB, "-s", d["serial"], "shell", "screencap", "-p", "/sdcard/.ceux_sc.png"], 5)
+                    rc, _ = run_cmd([ADB, "-s", d["serial"], "pull", "/sdcard/.ceux_sc.png", scr], 5)
+                    if rc == 0 and os.path.isfile(scr) and os.path.getsize(scr) > 200:
                         pil_img = Image.open(scr)
-                        ratio = min(230 / pil_img.width, 540 / pil_img.height)
-                        nw, nh = int(pil_img.width * ratio), int(pil_img.height * ratio)
+                        pil_img.load()
+                        self._orig_size = (pil_img.width, pil_img.height)
+                        ratio = min(240 / pil_img.width, 550 / pil_img.height)
+                        nw, nh = max(1, int(pil_img.width * ratio)), max(1, int(pil_img.height * ratio))
+                        self._disp_size = (nw, nh)
                         c_img = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=(nw, nh))
                         self.after(0, lambda im=c_img: self.lbl_screen.configure(image=im, text=""))
-                    except Exception: pass
-                time.sleep(0.4)
+                except Exception:
+                    pass
+                time.sleep(0.35)
+            run_cmd([ADB, "-s", d["serial"], "shell", "rm", "-f", "/sdcard/.ceux_sc.png"], 5)
         threading.Thread(target=w, daemon=True).start()
 
     def stop_mirror(self):
-        self.mirror_active = False; self.lbl_screen.configure(image=None, text="Ekran yansitma durduruldu")
+        self.mirror_active = False
+        self.lbl_screen.configure(image=None, text="Ekran yansitma durduruldu")
+
+    def on_screen_click(self, event):
+        if not self.mirror_active or not hasattr(self, "_mirror_serial"): return
+        ow, oh = self._orig_size
+        dw, dh = self._disp_size
+        lbl_w, lbl_h = self.lbl_screen.winfo_width(), self.lbl_screen.winfo_height()
+        off_x = max(0, (lbl_w - dw) // 2)
+        off_y = max(0, (lbl_h - dh) // 2)
+        rx = int(((event.x - off_x) / max(1, dw)) * ow)
+        ry = int(((event.y - off_y) / max(1, dh)) * oh)
+        if 0 <= rx <= ow and 0 <= ry <= oh:
+            threading.Thread(target=lambda: run_cmd([ADB, "-s", self._mirror_serial, "shell", "input", "tap", str(rx), str(ry)], 5), daemon=True).start()
 
     def start_flash(self):
         d = self.get_sel()
