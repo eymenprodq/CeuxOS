@@ -57,23 +57,30 @@ class Api:
 
     def run_setup(self):
         def w():
-            self._js({"fn":"setStep","args":[25,"Kurulum klasoru hazirlaniyor..."]}); time.sleep(0.4)
-            src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
-            desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
-            start = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Microsoft", "Windows", "Start Menu", "Programs", "CeuxOS Flash Tool.lnk")
-            if getattr(sys, "frozen", False) and os.path.abspath(src).lower() != os.path.abspath(dst).lower(): shutil.copy2(src, dst)
-            self._js({"fn":"setStep","args":[60,"Kisayollar olusturuluyor..."]}); time.sleep(0.4)
-            vp = os.path.join(APP_DIR, "sc.vbs")
-            open(vp, "w", encoding="utf-8").write(f'Set ws=WScript.CreateObject("WScript.Shell")\nSet s1=ws.CreateShortcut("{desk}"):s1.TargetPath="{dst}":s1.IconLocation="{dst},0":s1.Save\nSet s2=ws.CreateShortcut("{start}"):s2.TargetPath="{dst}":s2.IconLocation="{dst},0":s2.Save\n')
-            subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN)
-            if os.path.exists(vp): os.remove(vp)
-            open(uninst, "w", encoding="utf-8").write(f'@echo off\ntaskkill /F /IM CeuxOS_FlashTool.exe >nul 2>&1\ndel /f /q "{desk}" "{start}" >nul 2>&1\nreg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CeuxOSFlashTool" /f >nul 2>&1\nstart "" cmd /c "timeout /t 1 >nul & rmdir /s /q \\"{APP_DIR}\\""\n')
-            if winreg:
-                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CeuxOSFlashTool") as k:
-                    winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "CeuxOS Flash Tool")
-                    winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
-                    winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f'cmd.exe /c "{uninst}"')
-            self._js({"fn":"setStep","args":[100,"Kurulum tamamlandi!"]});self._js({"fn":"finishInstall","args":[]})
+            try:
+                self._js({"fn":"setStep","args":[20,"Eski surumler kapatiliyor..."]})
+                subprocess.run(["taskkill", "/F", "/IM", "CeuxOS_FlashTool.exe"], creationflags=NOWIN)
+                time.sleep(0.5)
+                self._js({"fn":"setStep","args":[45,"Program dosyalari kopyalaniyor..."]})
+                src = sys.executable; dst = os.path.join(APP_DIR, "CeuxOS_FlashTool.exe"); uninst = os.path.join(APP_DIR, "uninstall.bat")
+                desk = os.path.join(os.path.expanduser("~"), "Desktop", "CeuxOS Flash Tool.lnk")
+                start = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Microsoft", "Windows", "Start Menu", "Programs", "CeuxOS Flash Tool.lnk")
+                if getattr(sys, "frozen", False) and os.path.abspath(src).lower() != os.path.abspath(dst).lower():
+                    shutil.copy2(src, dst)
+                self._js({"fn":"setStep","args":[75,"Kisayollar olusturuluyor..."]}); time.sleep(0.3)
+                vp = os.path.join(APP_DIR, "sc.vbs")
+                open(vp, "w", encoding="utf-8").write(f'Set ws=WScript.CreateObject("WScript.Shell")\nSet s1=ws.CreateShortcut("{desk}"):s1.TargetPath="{dst}":s1.IconLocation="{dst},0":s1.Save\nSet s2=ws.CreateShortcut("{start}"):s2.TargetPath="{dst}":s2.IconLocation="{dst},0":s2.Save\n')
+                subprocess.run(["cscript", "//nologo", vp], creationflags=NOWIN)
+                if os.path.exists(vp): os.remove(vp)
+                open(uninst, "w", encoding="utf-8").write(f'@echo off\ntaskkill /F /IM CeuxOS_FlashTool.exe >nul 2>&1\ndel /f /q "{desk}" "{start}" >nul 2>&1\nreg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CeuxOSFlashTool" /f >nul 2>&1\nstart "" cmd /c "timeout /t 1 >nul & rmdir /s /q \\"{APP_DIR}\\""\n')
+                if winreg:
+                    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CeuxOSFlashTool") as k:
+                        winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "CeuxOS Flash Tool")
+                        winreg.SetValueEx(k, "DisplayIcon", 0, winreg.REG_SZ, dst)
+                        winreg.SetValueEx(k, "UninstallString", 0, winreg.REG_SZ, f'cmd.exe /c "{uninst}"')
+                self._js({"fn":"setStep","args":[100,"Kurulum tamamlandi!"]}); self._js({"fn":"finishInstall","args":[]})
+            except Exception as e:
+                self._js({"fn":"setStep","args":[100,f"Hata: {e}"]}); self._js({"fn":"finishInstall","args":[]})
         threading.Thread(target=w, daemon=True).start()
 
     def launch_app(self):
