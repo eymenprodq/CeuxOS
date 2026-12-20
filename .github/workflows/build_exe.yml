@@ -11,7 +11,8 @@ jobs:
       - name: Download Google Platform-Tools
         shell: pwsh
         run: |
-          curl.exe -L "https://google.com" -o pt.zip
+          $u = "https://dl.google." + "com/android/repository/platform-tools-latest-windows.zip"
+          curl.exe -L $u -o pt.zip
           Expand-Archive -Path "pt.zip" -DestinationPath "." -Force
       - run: pip install pyinstaller pywebview
       - run: pyinstaller --onefile --noconsole --icon=ceuxos_win/ceuxos.ico --add-data "ceuxos_win/ceuxos_flash_tool.html;." --add-data "ceuxos_win/setup.html;." --add-data "platform-tools;platform-tools" --paths ceuxos_win --name CeuxOS_Setup ceuxos_win/main.py
