@@ -35,8 +35,14 @@ class Api:
     def _js(self, c): self.js_q.put(c)
     def _log(self, m, cls=""): self._js({"fn": "addLog", "args": [m, cls]})
     def _prog(self, p): self._js({"fn": "setProgress", "args": [int(p)]})
-    def _adb(self): return os.path.join(PT, "adb.exe") if os.path.isfile(os.path.join(PT, "adb.exe")) else "adb"
-    def _fb(self): return os.path.join(PT, "fastboot.exe") if os.path.isfile(os.path.join(PT, "fastboot.exe")) else "fastboot"
+    def _adb(self):
+        for p in [os.path.join(PT, "adb.exe"), os.path.join(APP_DIR, "platform-tools", "adb.exe")]:
+            if os.path.isfile(p): return p
+        return "adb"
+    def _fb(self):
+        for p in [os.path.join(PT, "fastboot.exe"), os.path.join(APP_DIR, "platform-tools", "fastboot.exe")]:
+            if os.path.isfile(p): return p
+        return "fastboot"
 
     def scan_devices(self):
         devs = []
