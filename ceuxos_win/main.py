@@ -172,6 +172,18 @@ class Api:
     def stop_mirror(self): self.mirror_on = False
     def send_tap(self, s, x, y): threading.Thread(target=lambda: run_cmd([self._adb(), "-s", s, "shell", "input", "tap", str(int(x)), str(int(y))], 5), daemon=True).start()
 
+    def auto_rollback(self, s):
+        self._log("[KURTARMA] Hata algilandi! Otomatik geri alma (Rollback) baslatiliyor...", "err")
+        dd = os.path.join(BACKUP_DIR, s)
+        for p in ["vbmeta", "boot", "boot_a"]:
+            bp = os.path.join(dd, f"{p}.img")
+            if os.path.isfile(bp):
+                run_cmd([self._fb(), "-s", s, "flash", p, bp], 60)
+                self._log(f"[KURTARMA] Orijinal {p} bolumu geri yuklendi.", "ok")
+        run_cmd([self._fb(), "-s", s, "oem", "reboot-recovery"], 15)
+        run_cmd([self._fb(), "-s", s, "reboot", "recovery"], 15)
+        self._log("[KURTARMA] Cihaz guvenli Kurtarma (Recovery) moduna alindi.", "ok")
+
     def _surum_sec(self, rg, arch, v, manuel="auto"):
         gh = "https://github." + "com/"
         a = "arm" if arch == "arm" else "arm64"
@@ -246,7 +258,7 @@ class Api:
                     self._log(f"[BASARILI] {surum_adi} kuruldu! Yeniden baslatiliyor...", "ok")
                     run_cmd([self._fb(), "-s", s, "reboot"], 20)
                 else:
-                    self._log(f"[HATA] Yazma basarisiz: {out[:180]}", "err")
+                    self._log(f"[HATA] Yazma basarisiz: {out[:180]}", "err"); self.auto_rollback(s)
             except Exception as e:
                 self._log(f"[HATA] Kurulum hatasi: {e}", "err")
         threading.Thread(target=w, daemon=True).start()
