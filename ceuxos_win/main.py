@@ -39,7 +39,7 @@ def run_cmd(args, timeout=60):
 class CeuxApp(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.title("CeuxOS Flash Tool v6.5 Pro")
+        self.title("CeuxOS Flash Tool v7.0 Ultimate")
         self.geometry("1120x740")
         self.configure(fg_color="#070d0a")
         self.devs = []
@@ -58,7 +58,7 @@ class CeuxApp(ctk.CTk):
         top = ctk.CTkFrame(left, fg_color="#0d1612", corner_radius=14, border_width=1, border_color="#1e3a2f")
         top.pack(fill="x")
         ctk.CTkLabel(top, text="CeuxOS", text_color="#00ff66", font=("Segoe UI", 22, "bold")).pack(side="left", padx=(16, 4), pady=12)
-        ctk.CTkLabel(top, text="Flash Tool v6.5 Pro", text_color="#94a3b8", font=("Segoe UI", 13)).pack(side="left", pady=12)
+        ctk.CTkLabel(top, text="Flash Tool v7.0 Ultimate", text_color="#94a3b8", font=("Segoe UI", 13)).pack(side="left", pady=12)
         ctk.CTkButton(top, text="Cihazlari Yenile", fg_color="#0284c7", hover_color="#0369a1", corner_radius=10, font=("Segoe UI", 12, "bold"), command=self.scan_devices).pack(side="right", padx=14)
 
         style = ttk.Style(self)
@@ -109,7 +109,8 @@ class CeuxApp(ctk.CTk):
         self.prog = ctk.CTkProgressBar(left, height=10, corner_radius=99, progress_color="#00ff66")
         self.prog.set(0)
         self.prog.pack(fill="x", pady=(0, 10))
-        ctk.CTkButton(left, text="SECILI CIHAZA CEUXOS KUR", fg_color="#00ff66", hover_color="#00cc52", text_color="#022c22", height=44, corner_radius=12, font=("Segoe UI", 14, "bold"), command=self.start_flash).pack(fill="x")
+        self.btn_flash = ctk.CTkButton(left, text="SECILI CIHAZA CEUXOS KUR", fg_color="#00ff66", hover_color="#00cc52", text_color="#022c22", height=44, corner_radius=12, font=("Segoe UI", 14, "bold"), command=self.start_flash)
+        self.btn_flash.pack(fill="x")
 
         m_top = ctk.CTkFrame(right, fg_color="transparent")
         m_top.pack(fill="x", padx=12, pady=(12, 6))
@@ -292,37 +293,88 @@ class CeuxApp(ctk.CTk):
     def start_flash(self):
         d = self.get_sel()
         if not d: return
+        self.btn_flash.configure(state="disabled", text="KURULUM DEVAM EDIYOR...")
         def w():
-            self.after(0, lambda: self.prog.set(0.1))
-            if d["mode"] != "Fastboot":
-                self.log("[*] Cihaz Bootloader (Fastboot) moduna geciriliyor...")
-                run_cmd([ADB, "-s", d["serial"], "reboot", "bootloader"], 15); time.sleep(6)
-            if self.var_unlock.get():
-                self.log("[*] Bootloader kilidi aciliyor...")
-                run_cmd([FB, "-s", d["serial"], "flashing", "unlock"], 20); run_cmd([FB, "-s", d["serial"], "oem", "unlock"], 20)
-            self.after(0, lambda: self.prog.set(0.25))
-            v = "gapps" if self.var_gapps.get() else "vanilla"; gh = "https://github." + "com/"; rg = d["ram"]
-            if rg <= 1.2: u = gh + f"phhusson/treble_experimentations/releases/download/v114/system-arm64-ab-{v}-nosu.img.xz"
-            elif rg <= 2.2: u = gh + f"phhusson/treble_experimentations/releases/download/v222/system-quack-arm64-ab-{v}.img.xz"
-            elif rg <= 3.2: u = gh + f"phhusson/treble_experimentations/releases/download/v313/system-roar-arm64-ab-{v}.img.xz"
-            elif rg <= 4.2: u = gh + f"phhusson/treble_experimentations/releases/download/v416/system-squeak-arm64-ab-{v}.img.xz"
-            elif rg <= 6.2: u = gh + f"TrebleDroid/treble_experimentations/releases/download/v2023.11.09/system-td-arm64-ab-{v}.img.xz"
-            elif rg <= 8.2: u = gh + f"TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-arm64-ab-{v}.img.xz"
-            else: u = gh + f"TrebleDroid/treble_experimentations/releases/download/v2025.03.26/system-td-arm64-ab-{v}.img.xz"
-            self.log(f"[*] {d['target']} indiriliyor...")
-            xzp = os.path.join(APP_DIR, "sys.img.xz"); imgp = os.path.join(APP_DIR, "system.img")
             try:
-                urllib.request.urlretrieve(u, xzp); self.after(0, lambda: self.prog.set(0.6))
+                self.after(0, lambda: self.prog.set(0.1))
+                if d["mode"] == "RECOVERY":
+                    self.log("[*] Cihaz TWRP Recovery modunda algilandi.")
+                elif d["mode"] != "Fastboot":
+                    self.log("[*] Cihaz Bootloader (Fastboot) moduna geciriliyor...")
+                    run_cmd([ADB, "-s", d["serial"], "reboot", "bootloader"], 15)
+                    time.sleep(6)
+
+                if d["mode"] != "RECOVERY" and self.var_unlock.get():
+                    self.log("[*] Bootloader kilidi kontrol ediliyor...")
+                    run_cmd([FB, "-s", d["serial"], "flashing", "unlock"], 15)
+                    run_cmd([FB, "-s", d["serial"], "oem", "unlock"], 15)
+
+                self.after(0, lambda: self.prog.set(0.25))
+                v = "gapps" if self.var_gapps.get() else "vanilla"
+                gh = "https://github." + "com/"
+                rg = d["ram"]
+                if rg <= 1.2: u = gh + f"phhusson/treble_experimentations/releases/download/v114/system-arm64-ab-{v}-nosu.img.xz"
+                elif rg <= 2.2: u = gh + f"phhusson/treble_experimentations/releases/download/v222/system-quack-arm64-ab-{v}.img.xz"
+                elif rg <= 3.2: u = gh + f"phhusson/treble_experimentations/releases/download/v313/system-roar-arm64-ab-{v}.img.xz"
+                elif rg <= 4.2: u = gh + f"phhusson/treble_experimentations/releases/download/v416/system-squeak-arm64-ab-{v}.img.xz"
+                elif rg <= 6.2: u = gh + f"TrebleDroid/treble_experimentations/releases/download/v2023.11.09/system-td-arm64-ab-{v}.img.xz"
+                elif rg <= 8.2: u = gh + f"TrebleDroid/treble_experimentations/releases/download/v2024.06.28/system-td-arm64-ab-{v}.img.xz"
+                else: u = gh + f"TrebleDroid/treble_experimentations/releases/download/v2025.03.26/system-td-arm64-ab-{v}.img.xz"
+
+                xzp = os.path.join(APP_DIR, "sys.img.xz")
+                imgp = os.path.join(APP_DIR, "system.img")
+                self.log(f"[*] {d['target']} indiriliyor...")
+                urllib.request.urlretrieve(u, xzp)
+                self.after(0, lambda: self.prog.set(0.6))
+
                 self.log("[*] Arsiv aciliyor (system.img)...")
-                with lzma.open(xzp) as fi, open(imgp, "wb") as fo: shutil.copyfileobj(fi, fo)
-                os.remove(xzp); self.after(0, lambda: self.prog.set(0.8))
+                with lzma.open(xzp) as fi, open(imgp, "wb") as fo:
+                    shutil.copyfileobj(fi, fo)
+                os.remove(xzp)
+                self.after(0, lambda: self.prog.set(0.75))
+
+                # TWRP Recovery modundaysa doğrudan telefona push et
+                if d["mode"] == "RECOVERY":
+                    self.log("[*] TWRP modunda system.img telefon hafizasina aktariliyor...")
+                    rc_p, out_p = run_cmd([ADB, "-s", d["serial"], "push", imgp, "/sdcard/ceuxos_system.img"], 300)
+                    if rc_p == 0:
+                        self.after(0, lambda: self.prog.set(1.0))
+                        self.log("[BASARILI] Dosya /sdcard/ceuxos_system.img olarak atildi! TWRP > Install Image > System Image secip kurun.")
+                    else:
+                        self.log(f"[HATA] TWRP dosya aktarimi basarisiz: {out_p}")
+                    return
+
+                # vbmeta dogrulamasini otomatik kapat ('system has been destroyed' onleyici)
+                self.log("[*] vbmeta dogrulama kilidi devre disi birakiliyor...")
+                vbp = os.path.join(APP_DIR, "vbmeta_disabled.img")
+                vb = bytearray(4096)
+                vb[0:4] = b"AVB0"
+                vb[123] = 3
+                open(vbp, "wb").write(vb)
+                run_cmd([FB, "-s", d["serial"], "--disable-verity", "--disable-verification", "flash", "vbmeta", vbp], 20)
+
+                # Dinamik super bolumu kontrolu
+                _, sup_chk = run_cmd([FB, "-s", d["serial"], "getvar", "is-logical:system"], 10)
+                if "yes" not in sup_chk.lower():
+                    self.log("[UYARI] Bu cihazda dinamik 'super' bolumu yok (eski tip bolumleme).")
+                    self.log("[BILGI] Cihaza TWRP yukleyip Recovery modunda 'Cihazlari Yenile' diyerek tek tikla kurabilirsiniz!")
+                    self.log(f"[BILGI] Hazir imaj dosyasi: {imgp}")
+                    return
+
+                self.after(0, lambda: self.prog.set(0.85))
                 self.log("[*] system.img cihaza yaziliyor...")
                 rc, out = run_cmd([FB, "-s", d["serial"], "flash", "system", imgp], 600)
                 if rc == 0 and "FAILED" not in out:
-                    run_cmd([FB, "-s", d["serial"], "-w"], 120); run_cmd([FB, "-s", d["serial"], "reboot"], 20)
-                    self.after(0, lambda: self.prog.set(1.0)); self.log("[BASARILI] CeuxOS kuruldu!")
-                else: self.log(f"[HATA] Yazma basarisiz: {out}")
-            except Exception as e: self.log(f"[HATA] {e}")
+                    run_cmd([FB, "-s", d["serial"], "-w"], 120)
+                    run_cmd([FB, "-s", d["serial"], "reboot"], 20)
+                    self.after(0, lambda: self.prog.set(1.0))
+                    self.log("[BASARILI] CeuxOS kuruldu ve cihaz yeniden baslatildi!")
+                else:
+                    self.log(f"[HATA] Yazma basarisiz: {out}")
+            except Exception as e:
+                self.log(f"[HATA] {e}")
+            finally:
+                self.after(0, lambda: self.btn_flash.configure(state="normal", text="SECILI CIHAZA CEUXOS KUR"))
         threading.Thread(target=w, daemon=True).start()
 
 if __name__ == "__main__":
