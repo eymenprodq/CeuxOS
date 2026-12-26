@@ -16,7 +16,11 @@ jobs:
         env:
           GKEY: ${{ secrets.GROQ_API_KEY }}
         run: |
-          python -c "import os, base64; k=os.environ.get('GKEY',''); enc=base64.b64encode(bytes([b^73 for b in k.encode()])).decode(); open('ceuxos_win/ceux_vault.py','w').write(f'import base64\ndef get_key(): return bytes([b^73 for b in base64.b64decode(\"{enc}\")]).decode()\n')"
+          $k = if ($env:GKEY) { $env:GKEY } else { "" }
+          $bytes = [System.Text.Encoding]::UTF8.GetBytes($k)
+          for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = $bytes[$i] -bxor 73 }
+          $enc = [Convert]::ToBase64String($bytes)
+          Set-Content -Path "ceuxos_win/ceux_vault.py" -Value "import base64`ndef get_key(): return bytes([b^73 for b in base64.b64decode('$enc')]).decode()"
       - name: Download Google Platform-Tools
         shell: pwsh
         run: |
